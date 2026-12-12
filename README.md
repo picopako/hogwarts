@@ -1,5 +1,7 @@
 # 霍格沃茨魔法过山车 · PICO 全空间版
 
+**简体中文** · [English](README.en.md)
+
 在线体验 · <https://picopako.github.io/hogwarts/>
 
 [从黑湖出发](https://picopako.github.io/hogwarts/#t=123) · [直达城堡](https://picopako.github.io/hogwarts/#t=294)
