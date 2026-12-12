@@ -1,4 +1,4 @@
-import {cockpit,loadingScreen} from './cockpit.js';
+import {cockpit,loadingScreen} from './cockpit.js?v=7';
 // [passenger clock, display name, image time]. The source and the live ride
 // use the same seconds so a viewer can switch without losing their place.
 const chapters=[
@@ -25,7 +25,7 @@ const captions=[
 ];
 
 let pending;
-const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=6').catch(e=>{pending=null;throw e});
+const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=7').catch(e=>{pending=null;throw e});
 const preload=()=>getRide().catch(()=>{});
 if(!navigator.connection?.saveData){
  window.addEventListener('load',()=>{if('requestIdleCallback' in window)requestIdleCallback(preload,{timeout:900});else setTimeout(preload,350)},{once:true});
@@ -353,7 +353,9 @@ async function startXR(pos){
   let centered=false,started=false;
   let oldToneMapping;
   const oldRate=rate;
-  const serial=++request;
+  // These are the first visible poses for the flying herd, harbour and lake
+  // effects. Their materials and geometry otherwise upload in the middle of a bend.
+  const warmup=pos<134 && !engine?.lakeReady ? [120.5,123.5,128] : [];
 
   function restore(){
     if(xrRide!==ride)return;
@@ -372,8 +374,8 @@ async function startXR(pos){
     enterXR.disabled=false;
     opening=false;
     waiting();
+    engine?.setXRSeat(false);
     if(!engine||(!started&&fromHome)){home();return}
-    engine.setXRSeat(false);
     engine.resize();
     pause();setSpeed(oldRate);resetHead();
     if(started)message('已返回网页，旅程已暂停');
@@ -398,7 +400,7 @@ async function startXR(pos){
     const session=ride.session=await sessionRequest;
     session.addEventListener('end',()=>queueMicrotask(restore),{once:true});
     session.addEventListener('visibilitychange',()=>{
-      if(xrRide===ride&&session.visibilityState!=='visible')pause();
+      if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
     });
     stage.hidden=true;
     document.documentElement.setAttribute('data-immersive','');
@@ -412,15 +414,18 @@ async function startXR(pos){
     xr.enabled=true;
     await xr.setSession(session);
     if(xrRide!==ride)return;
-    xr.setFoveation(.72);
+    xr.setFoveation(1);
     renderer.toneMapping=4;
+    if(!engine||warmup.length)loader=loadingScreen(three);
     if(!engine){
-      loader=loadingScreen(three);
       steps=three.worldSteps($('game'),false,renderer);
     }
+    session.addEventListener('selectstart',event=>{
+      if(started&&xrRide===ride&&session.visibilityState==='visible')dashboard.press(event.inputSource);
+    });
     session.addEventListener('select',event=>{
       if(!started||xrRide!==ride||session.visibilityState!=='visible')return;
-      dashboard.select(event,xr.getReferenceSpace());
+      dashboard.select(event.inputSource);
     });
     const actions={
       rates, rate:chooseRate, toggle, sound,
@@ -436,7 +441,7 @@ async function startXR(pos){
       if(!frame||xrRide!==ride||session.visibilityState!=='visible')return;
       const space=xr.getReferenceSpace();
       const pose=frame.getViewerPose(space);
-      if(!pose){if(playing)pause();return}
+      if(!pose){dashboard?.cancel();if(playing)pause();return}
       if(!centered){
         const {position,orientation:{x,y,z,w}}=pose.transform;
         const yaw=Math.atan2(2*(w*y+x*z),1-2*(x*x+y*y));
@@ -452,10 +457,18 @@ async function startXR(pos){
         if(!step.done){loader.draw(renderer,...step.value);return}
         engine=step.value;
         steps=null;
-        loader.dispose();loader=null;
       }
       if(!started){
-        engine.setXRSeat(true);
+        if(engine.camera.parent!==engine.xrSeat)engine.setXRSeat(true);
+        if(warmup.length){
+          // Draw into the real XR target so shadow, reflection and stereo variants
+          // match gameplay. The loading scene clears it before the frame is submitted.
+          engine.draw(warmup.shift(),0,0,1);
+          loader.draw(renderer,99-warmup.length,'准备黑湖光影');
+          if(!warmup.length)engine.lakeReady=true;
+          return;
+        }
+        loader?.dispose();loader=null;
         dashboard=cockpit(three,engine.xrSeat,actions);
         stage.dataset.view=mode='world';
         opening=false;
@@ -463,7 +476,8 @@ async function startXR(pos){
         started=true;
         lastFrame=now;
       }
-      advance(now,Math.max(0,(now-lastFrame)*.001));
+      // A slow frame should not catapult the seat forward on recovery.
+      advance(now,Math.min(.055,Math.max(0,(now-lastFrame)*.001)));
       lastFrame=now;
       dashboard.update(frame,space,pose,{
         playing,muted,rate,place:chapters[chapter()][1],time:clockLabel(t),

@@ -12,7 +12,7 @@ Take a 20-minute roller coaster ride through the station, the Forbidden Forest, 
 
 Open the link in PICO Browser. Sit down, face forward and select **开始旅程** (Start ride) or **选择场景** (Choose scene). The browser may ask you to confirm immersive mode. Each eye gets its own view, so you can turn your head and lean to look around. Choose **窗口模式** (Window mode) for a flat preview.
 
-Look down toward your knees to see the controls. Point at a button and pinch or press the controller trigger. If you have no pointing ray, center the button in your view before selecting it.
+Look down toward your knees to see the controls. Move your head to place the white dot on a button. Pinch when it lights up. With a controller, point at a button and press the trigger.
 
 - Select a position on the timeline, jump to the previous or next scene, or skip 10 seconds in either direction.
 - Use the center button to pause or resume. Select **倍速** (Speed) to pick a rate from 0.5× to 4× or use the minus and plus buttons to step through the options.

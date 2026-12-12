@@ -6,17 +6,17 @@ const radius = Math.hypot(depth, drop);
 const cos = depth/radius, sin = drop/radius;
 const gold = '#f2cd88', ivory = '#fff0c4';
 
-function surface(three, parent, size) {
+function surface(three, parent, size, w=width, h=height) {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = w;
+  canvas.height = h;
   const texture = new three.CanvasTexture(canvas);
   texture.colorSpace = three.SRGBColorSpace;
   texture.anisotropy = 4;
   const material = new three.MeshBasicMaterial({
     map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
   });
-  const mesh = new three.Mesh(new three.PlaneGeometry(size, size*height/width), material);
+  const mesh = new three.Mesh(new three.PlaneGeometry(size, size*h/w), material);
   mesh.renderOrder = 20000;
   parent.add(mesh);
   return {
@@ -79,7 +79,7 @@ export function loadingScreen(three) {
       text(ctx,label+'  '+percent+'%',640,256,39);
       box(ctx,172,318,936,12,6,'#384750');
       box(ctx,172,318,936*percent/100,12,6,gold);
-      text(ctx,'低头看膝前控制台，指向按钮后捏合或按扳机',640,407,32,'#bfd8d9');
+      text(ctx,'低头用光点瞄准按钮，捏合或按扳机确认',640,407,32,'#bfd8d9');
       texture.needsUpdate = true;
       renderer.render(scene,camera);
     },
@@ -110,7 +110,23 @@ export function cockpit(three, seat, actions) {
   mesh.rotation.x = -Math.atan2(drop,depth);
   mesh.layers.set(1);
   mesh.visible = false;
+  // A separate reticle can move every frame without uploading a new panel texture.
+  const reticle = surface(three,mesh,.021,96,96);
+  const dot = reticle.ctx;
+  dot.beginPath();
+  dot.arc(48,48,35,0,2*Math.PI);
+  dot.fillStyle='#fff';
+  dot.fill();
+  dot.lineWidth=11;
+  dot.strokeStyle='#094256';
+  dot.stroke();
+  reticle.texture.needsUpdate=true;
+
+  reticle.mesh.layers.set(1);
+  reticle.mesh.renderOrder=mesh.renderOrder+1;
   let lastPaint='', speedMenu=false;
+  let focus=null;
+  const presses = new Map();
   const buttons = [
     ['previous',64,184,202,'上一站'], ['back',280,184,196,'−10 秒'],
     ['toggle',490,184,300], ['forward',804,184,196,'+10 秒'], ['next',1014,184,202,'下一站'],
@@ -125,22 +141,21 @@ export function cockpit(three, seat, actions) {
   function hit(point) {
     if (!point) return;
     const {x,y} = point;
-    if (x>=63 && x<=1217 && y>=105 && y<179) return 'seek';
-    return targets().find(([,left,top,w])=>x>=left && x<=left+w && y>=top && y<=top+128)?.[0];
+    if (x>=63 && x<=1217 && y>=113 && y<163) return 'seek';
+    return targets().find(([,left,top,w])=>x>=left-6 && x<=left+w+6 && y>=top-8 && y<=top+136)?.[0];
   }
-  function paint(state, hover, aim) {
+  function paint(state, hover) {
     const {playing,muted,rate,place,time,total,fraction} = state;
-    const key=[place,time,playing,muted,rate,hover,speedMenu,aim].join('|');
+    const key=[place,time,playing,muted,rate,hover,speedMenu].join('|');
     if (lastPaint===key) return;
     lastPaint=key;
     shell(ctx);
     text(ctx,place,92,80,43,gold,'left');
     text(ctx,time+'  /  '+total,1188,80,36,ivory,'right');
-    box(ctx,68,135,1144,12,6,'#44555b');
+    box(ctx,68,135,1144,12,6,hover==='seek'?'#91f8fa':'#44555b');
     box(ctx,68,135,Math.max(1,1144*fraction),12,6,gold);
     const knob = 68+1144*fraction;
     box(ctx,knob-13,128,26,26,13,ivory);
-    if (hover==='seek') box(ctx,aim-4,117,8,48,4,'#91f8fa');
     const labels = {toggle:playing?'Ⅱ   暂停':'▶   继续', speed:rate+'×  倍速', sound:muted?'开声音':'静音'};
     for (const [id,x,y,w,label] of targets()) {
       const active=hover===id;
@@ -152,39 +167,56 @@ export function cockpit(three, seat, actions) {
     }
     texture.needsUpdate = true;
   }
-  function pointer(frame,space,source) {
-    if (!source?.targetRaySpace) return;
-    return intersect(frame.getPose(source.targetRaySpace,space)?.transform);
+  function aim(frame,space,pose) {
+    // PICO exposes both hands as tracked pointers even while they are resting.
+    // Hands confirm the head reticle. A physical controller or gaze ray can aim directly.
+    for (const source of frame.session.inputSources) {
+      if (source.hand || !source.targetRaySpace) continue;
+      if (source.targetRayMode!=='gaze' && source.targetRayMode!=='tracked-pointer') continue;
+      const point=intersect(frame.getPose(source.targetRaySpace,space)?.transform);
+      if (point) return point;
+    }
+    return intersect(pose.transform);
   }
   return {
     update(frame,space,pose,state) {
-      const head = pose.transform.matrix;
-      // Keep the dashboard out of sight when looking straight down the track.
-      const tilt = head[9];
-      mesh.visible = tilt>.22;
-      if (!mesh.visible) return;
-      mesh.material.opacity = Math.min(1,(tilt-.22)*5);
-      let point;
-      for (const input of frame.session.inputSources) {
-        point=pointer(frame,space,input);
-        if (point) break;
+      const tilt=pose.transform.matrix[9];
+      mesh.visible=tilt>.22;
+      if (!mesh.visible) {
+        focus=null;
+        presses.clear();
+        return;
       }
-      point ??= intersect(pose.transform);
-      const hover=hit(point);
-      paint(state,hover,hover==='seek'?Math.round(point.x/12)*12:0);
-    },
-    select(event,space) {
-      if (!mesh.visible) return;
-      const {frame,inputSource}=event;
-      const point=pointer(frame,space,inputSource) ?? intersect(frame.getViewerPose(space)?.transform);
+      mesh.material.opacity=Math.min(1,(tilt-.22)*5);
+      const point=aim(frame,space,pose);
       const id=hit(point);
-      if (!id) return;
+      focus=id ? {id,point} : null;
+      reticle.mesh.visible=!!point;
+      if (point) {
+        const scale=panelWidth/width;
+        reticle.mesh.position.set((point.x-width/2)*scale,(height/2-point.y)*scale,.002);
+      }
+      paint(state,id);
+    },
+    press(source) {
+      // Remember what was lit at pinch-down. Releasing can disturb the pointing pose.
+      presses.set(source,focus);
+    },
+    cancel() {
+      focus=null;
+      presses.clear();
+    },
+    select(source) {
+      const target=presses.has(source) ? presses.get(source) : focus;
+      presses.delete(source);
+      if (!mesh.visible || !target) return;
+      const {id,point}=target;
       if (id==='speed') {speedMenu=!speedMenu;return}
       speedMenu=false;
       if (id==='seek') actions.seek(Math.min(1,Math.max(0,(point.x-68)/1144)));
       else if (id.startsWith('rate')) actions.rate(actions.rates[Number(id.slice(4))]);
       else actions[id]();
     },
-    dispose: panel.dispose,
+    dispose() {reticle.dispose();panel.dispose()},
   };
 }

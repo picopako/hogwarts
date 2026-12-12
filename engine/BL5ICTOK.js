@@ -6303,7 +6303,63 @@ vec3 cumulus(vec3 sky,vec3 dir,vec3 s,float sun){
   sky=mix(sky,vec3(.878,.925,1.),.143*high.x*high.x*(1.-night));
   vec3 deck=sky*trans+light;
   return mix(sky,deck,smoothstep(.042,.276,h)*.919);
-}`;var o1=class extends SA{constructor(A,e={}){super(A),this.isWater=!0;let t=this,s=e.textureWidth!==void 0?e.textureWidth:512,o=e.textureHeight!==void 0?e.textureHeight:512,i=e.clipBias!==void 0?e.clipBias:0,r=e.alpha!==void 0?e.alpha:1,a=e.time!==void 0?e.time:0,C=e.waterNormals!==void 0?e.waterNormals:null,c=e.sunDirection!==void 0?e.sunDirection:new z(.70707,.70707,0),g=new DA(e.sunColor!==void 0?e.sunColor:16777215),B=new DA(e.waterColor!==void 0?e.waterColor:8355711),l=e.eye!==void 0?e.eye:new z(0,0,0),f=e.distortionScale!==void 0?e.distortionScale:20,w=e.side!==void 0?e.side:Xo,h=e.fog!==void 0?e.fog:!1,u=new Fs,D=new z,d=new z,Q=new z,p=new GA,E=new z(0,0,-1),v=new Ne,I=new z,M=new z,m=new Ne,y=new GA,x=new cn,O=new is(s,o),K={name:"MirrorShader",uniforms:qo.merge([_A.fog,_A.lights,{normalSampler:{value:null},mirrorSampler:{value:null},alpha:{value:1},time:{value:0},size:{value:1},distortionScale:{value:20},textureMatrix:{value:new GA},sunColor:{value:new DA(8355711)},sunDirection:{value:new z(.70707,.70707,0)},eye:{value:new z},waterColor:{value:new DA(5592405)}}]),vertexShader:`
+}`;// The reflection camera sees just the sky, the castle and a coarse mountain mesh.
+const lakeLayer=6;
+function lakeMaterial(original) {
+  const material=new PA({
+    name:"Lake surface · stereo",
+    uniforms:original.uniforms,
+    fog:true,
+    vertexShader:`
+      uniform mat4 textureMatrix;
+      varying vec4 mirrorCoord;
+      varying vec3 lakePosition;
+      #include <fog_pars_vertex>
+      void main(){
+        vec4 world=modelMatrix*vec4(position,1.);
+        lakePosition=world.xyz;
+        mirrorCoord=textureMatrix*world;
+        vec4 mvPosition=viewMatrix*world;
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader:`
+      uniform sampler2D mirrorSampler,normalSampler;
+      uniform vec3 sunColor,sunDirection,waterColor;
+      uniform float time,size;
+      varying vec4 mirrorCoord;
+      varying vec3 lakePosition;
+      #include <common>
+      #include <fog_pars_fragment>
+      void main(){
+        vec3 toEye=cameraPosition-lakePosition;
+        float invDistance=inversesqrt(max(.01,dot(toEye,toEye)));
+        vec3 view=toEye*invDistance;
+        vec2 uv=lakePosition.xz*size;
+        vec2 fine=texture2D(normalSampler,uv*.0097+time*vec2(.059,.034)).xy-.5;
+        vec2 swell=texture2D(normalSampler,uv*.00094-time*vec2(.009,.008)).xy-.5;
+        // Filter the short waves at grazing angles so distant highlights stay stable.
+        vec2 ripple=swell*.72+fine*smoothstep(.002,.035,invDistance)*.66;
+        vec3 normal=normalize(vec3(ripple.x,1.,ripple.y));
+        vec2 coord=mirrorCoord.xy/mirrorCoord.w+ripple*(.006+.92*invDistance);
+        vec3 reflection=texture2D(mirrorSampler,clamp(coord,.002,.998)).rgb;
+        float fresnel=1.-clamp(dot(normal,view),0.,1.);
+        float f2=fresnel*fresnel;
+        float strength=.22+.78*f2*f2*fresnel;
+        float light=max(0.,dot(sunDirection,normal));
+        vec3 water=waterColor*(.35+.65*light)+sunColor*light*.047;
+        float shine=max(0.,dot(reflect(-sunDirection,normal),view));
+        vec3 glint=sunColor*(.13*pow(shine,16.)+1.18*pow(shine,88.));
+        vec3 albedo=mix(water,reflection*vec3(.45,.65,.77),strength)+glint;
+        gl_FragColor=vec4(albedo,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  return material;
+}
+var o1=class extends SA{constructor(A,e={}){super(A),this.isWater=!0;let t=this,s=e.textureWidth!==void 0?e.textureWidth:512,o=e.textureHeight!==void 0?e.textureHeight:512,i=e.clipBias!==void 0?e.clipBias:0,r=e.alpha!==void 0?e.alpha:1,a=e.time!==void 0?e.time:0,C=e.waterNormals!==void 0?e.waterNormals:null,c=e.sunDirection!==void 0?e.sunDirection:new z(.70707,.70707,0),g=new DA(e.sunColor!==void 0?e.sunColor:16777215),B=new DA(e.waterColor!==void 0?e.waterColor:8355711),l=e.eye!==void 0?e.eye:new z(0,0,0),f=e.distortionScale!==void 0?e.distortionScale:20,w=e.side!==void 0?e.side:Xo,h=e.fog!==void 0?e.fog:!1,u=new Fs,D=new z,d=new z,Q=new z,p=new GA,E=new z(0,0,-1),v=new Ne,I=new z,M=new z,m=new Ne,y=new GA,x=new cn,O=new is(s,o),K={name:"MirrorShader",uniforms:qo.merge([_A.fog,_A.lights,{normalSampler:{value:null},mirrorSampler:{value:null},alpha:{value:1},time:{value:0},size:{value:1},distortionScale:{value:20},textureMatrix:{value:new GA},sunColor:{value:new DA(8355711)},sunDirection:{value:new z(.70707,.70707,0)},eye:{value:new z},waterColor:{value:new DA(5592405)}}]),vertexShader:`
 				uniform mat4 textureMatrix;
 				uniform float time;
 
@@ -6399,7 +6455,7 @@ vec3 cumulus(vec3 sky,vec3 dir,vec3 s,float sun){
 					#include <tonemapping_fragment>
 					#include <colorspace_fragment>
 					#include <fog_fragment>	
-				}`},H=new PA({name:K.name,uniforms:qo.clone(K.uniforms),vertexShader:K.vertexShader,fragmentShader:K.fragmentShader,lights:!0,side:w,fog:h});H.uniforms.mirrorSampler.value=O.texture,H.uniforms.textureMatrix.value=y,H.uniforms.alpha.value=r,H.uniforms.time.value=a,H.uniforms.normalSampler.value=C,H.uniforms.sunColor.value=g,H.uniforms.waterColor.value=B,H.uniforms.sunDirection.value=c,H.uniforms.distortionScale.value=f,H.uniforms.eye.value=l,t.material=H,t.onBeforeRender=function(G,R,S){if(d.setFromMatrixPosition(t.matrixWorld),Q.setFromMatrixPosition(S.matrixWorld),p.extractRotation(t.matrixWorld),D.set(0,0,1),D.applyMatrix4(p),I.subVectors(d,Q),I.dot(D)>0)return;I.reflect(D).negate(),I.add(d),p.extractRotation(S.matrixWorld),E.set(0,0,-1),E.applyMatrix4(p),E.add(Q),M.subVectors(d,E),M.reflect(D).negate(),M.add(d),x.position.copy(I),x.up.set(0,1,0),x.up.applyMatrix4(p),x.up.reflect(D),x.lookAt(M),x.far=S.far,x.updateMatrixWorld(),x.projectionMatrix.copy(S.projectionMatrix),y.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),y.multiply(x.projectionMatrix),y.multiply(x.matrixWorldInverse),u.setFromNormalAndCoplanarPoint(D,d),u.applyMatrix4(x.matrixWorldInverse),v.set(u.normal.x,u.normal.y,u.normal.z,u.constant);let Y=x.projectionMatrix;m.x=(Math.sign(v.x)+Y.elements[8])/Y.elements[0],m.y=(Math.sign(v.y)+Y.elements[9])/Y.elements[5],m.z=-1,m.w=(1+Y.elements[10])/Y.elements[14],v.multiplyScalar(2/v.dot(m)),Y.elements[2]=v.x,Y.elements[6]=v.y,Y.elements[10]=v.z+1-i,Y.elements[14]=v.w,l.setFromMatrixPosition(S.matrixWorld);let T=G.getRenderTarget(),F=G.xr.enabled,k=G.shadowMap.autoUpdate;t.visible=!1,G.xr.enabled=!1,G.shadowMap.autoUpdate=!1,G.setRenderTarget(O),G.state.buffers.depth.setMask(!0),G.autoClear===!1&&G.clear(),G.render(R,x),t.visible=!0,G.xr.enabled=F,G.shadowMap.autoUpdate=k,G.setRenderTarget(T);let J=S.viewport;J!==void 0&&G.state.viewport(J)}}};var{sin:gC,cos:BC,PI:Ws,abs:$i,pow:i7,sqrt:TQ,hypot:r7,floor:Jr}=Math,{lerp:wu,clamp:a7,smoothstep:_i}=NA,an=(n=0,A=0,e=0)=>new z(n,A,e),dt=n=>new DA(n),lC=48271;function Re(){return lC=Math.imul(1664525,lC)+1013904223>>>0,lC/4294967296}var kQ=n=>n*n*(3-2*n),i1=new Float32Array(256*256).map(()=>Re());function Ra(n,A,e=256){let t=Jr(n),s=Jr(A),o=kQ(n-t),i=kQ(A-s),r=t&e-1,a=t+1&e-1,C=(s&e-1)<<8,c=(s+1&e-1)<<8;return wu(wu(i1[C+r],i1[C+a],o),wu(i1[c+r],i1[c+a],o),i)}function YQ(n,A,e=5){let t=0,s=.5;for(let o=0;o<e;o++)t+=s*Ra(n,A),n=n*2.09+2,A=A*2.09-1,s*=.53;return t}function UQ(n){let e=new Uint8Array(1048576);for(let s=0;s<512;s++)for(let o=0;o<512;o++){let i=0,r=0,a=0;for(let c=8;c<=256;c*=2){let g=o*c/512,B=s*c/512,l=3.45/c;i+=l*Ra(g,B,c),r+=l*Ra(g+39,B+3,c),a+=l*Ra(g+8,B+9,c)}let C=(o+s*512)*4;if(n){let c=an((i-.423)*2.25,(r-.423)*2.25,1).normalize();e[C]=127.5*(1+c.x),e[C+1]=127.5*(1+c.y),e[C+2]=127.5*(1+c.z)}else e[C]=255*i,e[C+1]=255*r,e[C+2]=255*a;e[C+3]=255}let t=new Sn(e,512,512);return t.wrapS=t.wrapT=At,t.magFilter=Ot,t.minFilter=Mn,t.generateMipmaps=!0,t.needsUpdate=!0,t}const skyXR = `
+				}`},H=new PA({name:K.name,uniforms:qo.clone(K.uniforms),vertexShader:K.vertexShader,fragmentShader:K.fragmentShader,lights:!0,side:w,fog:h});H.uniforms.mirrorSampler.value=O.texture,H.uniforms.textureMatrix.value=y,H.uniforms.alpha.value=r,H.uniforms.time.value=a,H.uniforms.normalSampler.value=C,H.uniforms.sunColor.value=g,H.uniforms.waterColor.value=B,H.uniforms.sunDirection.value=c,H.uniforms.distortionScale.value=f,H.uniforms.eye.value=l,t.material=H,t.onBeforeRender=function(G,R,S){if(d.setFromMatrixPosition(t.matrixWorld),Q.setFromMatrixPosition(S.matrixWorld),p.extractRotation(t.matrixWorld),D.set(0,0,1),D.applyMatrix4(p),I.subVectors(d,Q),I.dot(D)>0)return;I.reflect(D).negate(),I.add(d),p.extractRotation(S.matrixWorld),E.set(0,0,-1),E.applyMatrix4(p),E.add(Q),M.subVectors(d,E),M.reflect(D).negate(),M.add(d),x.position.copy(I),x.up.set(0,1,0),x.up.applyMatrix4(p),x.up.reflect(D),x.lookAt(M),x.far=S.far,x.updateMatrixWorld(),x.projectionMatrix.copy(S.projectionMatrix),y.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),y.multiply(x.projectionMatrix),y.multiply(x.matrixWorldInverse),u.setFromNormalAndCoplanarPoint(D,d),u.applyMatrix4(x.matrixWorldInverse),v.set(u.normal.x,u.normal.y,u.normal.z,u.constant);let Y=x.projectionMatrix;m.x=(Math.sign(v.x)+Y.elements[8])/Y.elements[0],m.y=(Math.sign(v.y)+Y.elements[9])/Y.elements[5],m.z=-1,m.w=(1+Y.elements[10])/Y.elements[14],v.multiplyScalar(2/v.dot(m)),Y.elements[2]=v.x,Y.elements[6]=v.y,Y.elements[10]=v.z+1-i,Y.elements[14]=v.w,l.setFromMatrixPosition(S.matrixWorld);let T=G.getRenderTarget(),F=G.xr.enabled,k=G.shadowMap.autoUpdate;t.visible=!1,G.xr.enabled=!1,G.shadowMap.autoUpdate=!1,G.setRenderTarget(O),G.state.buffers.depth.setMask(!0),G.autoClear===!1&&G.clear(),x.layers.set(F?lakeLayer:0),G.render(R,x),t.visible=!0,G.xr.enabled=F,G.shadowMap.autoUpdate=k,G.setRenderTarget(T);let J=S.viewport;J!==void 0&&G.state.viewport(J)}}};var{sin:gC,cos:BC,PI:Ws,abs:$i,pow:i7,sqrt:TQ,hypot:r7,floor:Jr}=Math,{lerp:wu,clamp:a7,smoothstep:_i}=NA,an=(n=0,A=0,e=0)=>new z(n,A,e),dt=n=>new DA(n),lC=48271;function Re(){return lC=Math.imul(1664525,lC)+1013904223>>>0,lC/4294967296}var kQ=n=>n*n*(3-2*n),i1=new Float32Array(256*256).map(()=>Re());function Ra(n,A,e=256){let t=Jr(n),s=Jr(A),o=kQ(n-t),i=kQ(A-s),r=t&e-1,a=t+1&e-1,C=(s&e-1)<<8,c=(s+1&e-1)<<8;return wu(wu(i1[C+r],i1[C+a],o),wu(i1[c+r],i1[c+a],o),i)}function YQ(n,A,e=5){let t=0,s=.5;for(let o=0;o<e;o++)t+=s*Ra(n,A),n=n*2.09+2,A=A*2.09-1,s*=.53;return t}function UQ(n){let e=new Uint8Array(1048576);for(let s=0;s<512;s++)for(let o=0;o<512;o++){let i=0,r=0,a=0;for(let c=8;c<=256;c*=2){let g=o*c/512,B=s*c/512,l=3.45/c;i+=l*Ra(g,B,c),r+=l*Ra(g+39,B+3,c),a+=l*Ra(g+8,B+9,c)}let C=(o+s*512)*4;if(n){let c=an((i-.423)*2.25,(r-.423)*2.25,1).normalize();e[C]=127.5*(1+c.x),e[C+1]=127.5*(1+c.y),e[C+2]=127.5*(1+c.z)}else e[C]=255*i,e[C+1]=255*r,e[C+2]=255*a;e[C+3]=255}let t=new Sn(e,512,512);return t.wrapS=t.wrapT=At,t.magFilter=Ot,t.minFilter=Mn,t.generateMipmaps=!0,t.needsUpdate=!0,t}const skyXR = `
 uniform highp sampler3D vapourField;
 vec3 cumulus(vec3 sky,vec3 dir,vec3 sunDir,float sun){
   float h=max(dir.y,0.);
@@ -6436,7 +6492,7 @@ function VQ(n){let A=an(.72,.61,-.29).normalize(),e=new SA(new It(2e3,32,18),new
       col=cumulus(col,v,s,sun);
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
-    }`}));e.frustumCulled=!1,e.renderOrder=1e4,n.add(e);
+    }`}));e.frustumCulled=!1,e.renderOrder=1e4,e.layers.enable(lakeLayer),n.add(e);
   const desktopSky=e.material;
   const mobileSky=new PA({side:yn,depthWrite:false,vertexShader:desktopSky.vertexShader});
   mobileSky.uniforms=desktopSky.uniforms;
@@ -6462,22 +6518,51 @@ function VQ(n){let A=an(.72,.61,-.29).normalize(),e=new SA(new It(2e3,32,18),new
        float gully=texture2D(map,warped).g;
        float strata=texture2D(map,slopeUV*vec2(.009,.046)+gully*.11).g;
        float relief=height+65.*angle+46.*vein+36.*shale.g+54.*(gully-.46);
-       float width=clamp(fwidth(relief),3.,22.);
+       float width=clamp(fwidth(relief),3.,15.);
        float snow=smoothstep(253.-width,276.+width,relief);
        snow*=smoothstep(.14,.65,angle+shale.r*.271);
        vec3 basin=vec3(.11,.143,.126)*(.39+shale.g*1.2);
        vec3 crag=mix(basin,vec3(.268,.239,.203),smoothstep(46.,157.,height));
-       crag*=.25+.68*shale.r+.52*vein+.42*strata;
+       crag*=.14+.66*shale.r+.48*vein+.48*strata;
        crag*=mix(vec3(.61,.74,.94),vec3(1.09,1.03,.96),gully);
-       vec3 frost=mix(vec3(.52,.67,.89),vec3(1.09,1.04,.98),
+       vec3 frost=mix(vec3(.28,.44,.73),vec3(1.09,1.04,.98),
                       clamp(.5*angle+.42*gully+.3*strata,0.,1.));
        vec3 highland=mix(crag,frost,snow);
        diffuseColor.rgb=mix(diffuseColor.rgb,highland,mountain*.81);
      }
+   `).replace("#include <fog_fragment>",`
+     #if defined(USE_FOG) && defined(FOG_EXP2)
+       // Keep the mist pooled in the valley rather than whitening distant peaks.
+       float alpine=smoothstep(46.,205.,cragP.y);
+       float haze=1.-smoothstep(.0015,.0039,fogDensity);
+       float opticalDepth=fogDensity*vFogDepth*(1.-.58*alpine*haze);
+       float scatter=1.-exp(-opticalDepth*opticalDepth);
+       gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,scatter);
+     #else
+       #include <fog_fragment>
+     #endif
    `)};function o(f,w,h,u,D,d){let Q=new ne(h,u,D,d);Q.rotateX(-Ws/2),Q.translate(f,0,w);let p=Q.attributes.position,E=new Float32Array(p.count*3);for(let I=0;I<p.count;I++){let M=p.getX(I),m=p.getZ(I),y=bn(M,m);p.setY(I,y-($i(M-420)<1090&&m>-1780&&m<427?4.1:.1));let x=YQ(M*.05,m*.05,4),O=dt(1717545).lerp(dt(7635001),x);O.lerp(dt(1917229),_i(y,5,80)),O.lerp(dt(8615016).lerp(dt(3749699),x),_i(y+22*x,89,158)),O.lerp(dt(16776186),_i(y+60*x+32*Re(),261,309)),y>80&&O.multiplyScalar(.61+.59*Ra(M*.23,m*.23)),Q.attributes.uv.setXY(I,(M+y*.6)/70,(m+y*.47)/70),y<-1.5&&O.lerp(dt(8483687),_i(-y,1.5,4)),O.multiplyScalar(.8+.35*Re()),O.toArray(E,3*I)}Q.setAttribute("color",new ge(E,3)),Q.computeVertexNormals();
   // Share the original heightfield and continuous normals. Each patch has its own
   // bounds so the frustum can discard the terrain behind the rider.
   const stride = D+1;
+  // The mirror uses the same vertex buffers but only every fourth row and column.
+  // One low-detail draw replaces the terrain tiles and their full lighting pass.
+  const relief=new ZA();
+  const horizon=[];
+  relief.setAttribute("position",Q.attributes.position);
+  relief.setAttribute("color",Q.attributes.color);
+  for(let y=0;y<d;y+=4){
+    for(let x=0;x<D;x+=4){
+      const bottom=Math.min(y+4,d)*stride;
+      const right=Math.min(x+4,D);
+      const top=y*stride;
+      horizon.push(top+x,bottom+x,top+right,bottom+x,bottom+right,top+right);
+    }
+  }
+  relief.setIndex(horizon);
+  const reflectionMesh=new SA(relief,new te({vertexColors:true,side:hA}));
+  reflectionMesh.layers.set(lakeLayer);
+  n.add(reflectionMesh);
   for (let row=0; row<d; row+=80) {
     for (let col=0; col<D; col+=80) {
       const indices=[];
@@ -6732,6 +6817,7 @@ const xrForward = new z;
 s.add(xrSeat);
 function setXRSeat(enabled) {
   s.userData.setSky(enabled);
+  water.material=enabled?immersiveWater:desktopWater;
   // Preserve the baked canopy shading. Avoid dynamic shadow rendering and
   // sampling on alpha-cut leaves and tall grass for both eyes.
   for(const item of shadowReceivers)item.receiveShadow=!enabled;
@@ -6756,10 +6842,20 @@ let lastShadow = -Infinity;
 let lastReflect = -Infinity;
 const water = s.children.find(mesh => mesh.isWater);
 const reflect = water.onBeforeRender;
+const desktopWater=water.material;
+const immersiveWater=lakeMaterial(desktopWater);
+w.group.traverse(obj=>{
+  if(obj.isMesh && !obj.material.transparent)obj.layers.enable(lakeLayer);
+});
+for(const light of s.children){
+  if(light.isHemisphereLight || light.isDirectionalLight)light.layers.enable(lakeLayer);
+}
 water.onBeforeRender = function(renderer, scene, camera) {
   // Both eyes sample the same world-space reflection, including its original projection.
   if (renderer.xr.isPresenting) {
-    if (Math.abs(m-lastReflect) < .12) return;
+    // Stagger offscreen passes. A hard seek must refresh both immediately.
+    const age=Math.abs(m-lastReflect);
+    if(age<.16 || (age<.45 && m===lastShadow))return;
     lastReflect = m;
   }
   reflect.call(this, renderer, scene, camera);
