@@ -1,4 +1,5 @@
-import {cockpit,loadingScreen} from './cockpit.js?v=7';
+import {cockpit,loadingScreen} from './cockpit.js';
+import {ui,lang,sceneNames} from './language.js';
 // [passenger clock, display name, image time]. The source and the live ride
 // use the same seconds so a viewer can switch without losing their place.
 const chapters=[
@@ -14,6 +15,7 @@ const chapters=[
  [1018,'打人柳',1040],[1046,'幽灵帆船',1049],[1065,'摄魂怪',1092],[1107,'霍格莫德村',1129],
  [1150,'魔法烟花',1160],[1171,'回到车站',1178]
 ];
+if(sceneNames)chapters.forEach((chapter,i)=>chapter[1]=sceneNames[i]);
 const captions=[
  [3.6,'Hogsmeade Station'],[37.85,'The Forbidden Forest'],[122.9,'The Black Lake'],
  [202.7,'The Underground Harbour'],[296.4,'The Castle'],[342.25,'The Entrance Hall'],
@@ -24,13 +26,28 @@ const captions=[
  [1069.6,'The Dementors'],[1119.4,'Hogsmeade']
 ];
 
-let pending;
-const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=8').catch(e=>{pending=null;throw e});
-const preload=()=>getRide().catch(()=>{});
-if(!navigator.connection?.saveData){
- window.addEventListener('load',()=>{if('requestIdleCallback' in window)requestIdleCallback(preload,{timeout:900});else setTimeout(preload,350)},{once:true});
+let ready=false,three;
+function status(label){
+  set('ready',label);
 }
-document.getElementById('launch')?.addEventListener('pointerenter',preload);
+async function getRide(){
+  if(three)return three;
+  const source='./engine/BL5ICTOK.js?v=9';
+  if(!window.DecompressionStream)return import(source);
+  const r=await fetch('./scenery.bin?v=9',{signal:AbortSignal.timeout(90000)});
+  if(!r.ok)throw Error('Scenery '+r.status);
+  let bytes=0;
+  const meter=new TransformStream({transform(chunk,out){
+    bytes+=chunk.byteLength;
+    status(ui.loading+' · '+(bytes/1e6).toFixed(1)+' / '+(PACK_SIZE/1e6).toFixed(1)+' MB');
+    out.enqueue(chunk);
+  }});
+  const stream=r.body.pipeThrough(meter).pipeThrough(new DecompressionStream('gzip'));
+  const module=await new Response(stream,{headers:{'Content-Type':'text/javascript'}}).blob();
+  status(ui.unpack);
+  const url=URL.createObjectURL(module);
+  try{return await import(url)}finally{URL.revokeObjectURL(url)}
+}
 
 const $=id=>document.getElementById(id),stage=$('stage'),score=$('score'),panel=$('panel');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -54,13 +71,6 @@ let xrRide;
 function duration(){return engine?.route.duration||1199.867}
 function chapter(){return Math.max(0,chapters.findLastIndex(s=>s[0]<=t))}
 function message(s,delay=1700){clearTimeout(msgTimer);set('notice',s);$('notice').classList.add('show');msgTimer=setTimeout(()=>$('notice').classList.remove('show'),delay)}
-function loadingProgress(percent,s){
- const loading=$('loading');
- loading.classList.toggle('boarding',percent>0);
- loading.style.setProperty('--done',percent+'%');
- loading.querySelector('output').textContent=percent+'%';
- loading.querySelector('span').textContent=s;
-}
 function waiting(s=''){if(!s||mode!=='world')$('loading').classList.remove('boarding');$('loading').hidden=!s;$('loading').querySelector('span').textContent=s}
 function reveal(){
  clearTimeout(hideTimer);stage.classList.remove('hiddenUI');
@@ -96,11 +106,12 @@ const atTime=x=>chapters[Math.max(0,chapters.findLastIndex(c=>x>=c[0]))][1];
 const clockLabel=x=>x>=duration()-.005?'20:00':stamp(x);
 function prepareTrack(){
  if(audioFetch)return audioFetch;
- audioFetch=fetch('./journey.m4a').then(r=>{
+ const opus=!!score.canPlayType('audio/webm; codecs=opus');
+ audioFetch=fetch(opus?'./journey.webm':'./journey.m4a',{signal:AbortSignal.timeout(90000)}).then(r=>{
    if(!r.ok)throw Error('audio');
    return r.blob();
  }).then(blob=>{
-   score.src=URL.createObjectURL(blob.slice(0,blob.size,'audio/mp4'));
+   score.src=URL.createObjectURL(blob.slice(0,blob.size,opus?'audio/webm':'audio/mp4'));
    score.load();
  }).catch(()=>{audioFetch=null;if(playing&&!muted)message('声音暂未载入，可继续乘坐')});
  return audioFetch;
@@ -131,7 +142,7 @@ function followAudio(){
  });
 }
 score.addEventListener('loadedmetadata',()=>{audioReady=true;cueAudio();followAudio()});
-if(!navigator.connection?.saveData)prepareTrack();
+
 
 function go(x){
  if(mode!=='world'||opening)return;
@@ -152,7 +163,7 @@ function skip(seconds){
 }
 function sound(){
  muted=!muted;score.muted=muted;
- icon('sound',muted?'mute':'vol',muted?'开启声音 (M)':'静音 (M)');
+ icon('sound',muted?'mute':'vol',(muted?ui.unmute:ui.mute)+' (M)');
  $('sound').setAttribute('aria-label',$('sound').title);
  if(muted)score.pause();
  else if(playing){cueAudio();followAudio()}
@@ -259,34 +270,26 @@ function readEntry(){
   const stampText=new URLSearchParams(location.hash.slice(1)).get('t');
   entryTime=stampText&&Number.isFinite(Number(stampText))?clamp(Number(stampText),0,1199.5):0;
   {
-     set('launchText',entryTime?'从 '+stamp(entryTime)+' 出发':'开始旅程');
-     $('launch').setAttribute('aria-label',entryTime?'从 '+stamp(entryTime)+' 开始实时 3D 乘坐':'开始实时 3D 乘坐');
+     if(!ready)return;
+     const label=entryTime?ui.from.replace('%',stamp(entryTime)):ui.start;
+     set('launchText',label);
+     $('launch').setAttribute('aria-label',label);
   }
 }
 {readEntry();window.addEventListener('hashchange',readEntry)}
 async function startWindow(pos=0){
- if(opening||xrRide)return;
+ if(!ready||opening||xrRide)return;
  const serial=++request;
  pause();resetHead();mode='world';stage.dataset.view=mode;t=pos;
  $('notice').classList.remove('show');setSpeed(1);controls();reveal();
  if(mode==='world'){
-   opening=true;waiting(engine?'正在切换至实时场景':'正在准备魔法列车');
-   if(!engine)loadingProgress(1,'正在准备魔法列车');
+   opening=true;waiting(ui.loading);
    prepareTrack();
    if(audioReady&&!muted){cueAudio();score.play().catch(()=>{});score.pause()}
    try{
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      if(serial!==request)return;
-     if(!engine){
-       loadingProgress(2,'载入魔法世界');
-       const {loadWorld}=await getRide();
-       if(serial!==request)return;
-       const instance=await loadWorld($('game'),loadingProgress,()=>serial===request);
-       if(!instance||serial!==request)return;
-       engine=instance;preparing=true;
-     }
      engine.resize();engine.draw(pos,0,0,rate);captionAt(pos);
-     if($('loading').classList.contains('boarding'))loadingProgress(100,'准备就绪');
      await new Promise(resolve=>requestAnimationFrame(resolve));
      if(serial!==request)return;
      controls();opening=false;waiting();go(pos);
@@ -329,13 +332,14 @@ function tick(now){
 
 const enterXR=$('enterXR');
 let vrSupported=false;
-navigator.xr?.isSessionSupported('immersive-vr').then(supported=>{
+const checkXR=navigator.xr?.isSessionSupported('immersive-vr').then(supported=>{
   vrSupported=supported;
   enterXR.hidden=$('windowRide').hidden=!supported;
-  if(supported)$('launch').title='开始全空间旅程';
+  if(supported)$('launch').title=ui.immersive;
 }).catch(()=>{});
 
 function start(pos=0){
+  if(!ready){location.hash='t='+pos;return}
   if(opening||xrRide)return;
   if(vrSupported)return startXR(pos);
   return startWindow(pos);
@@ -349,7 +353,7 @@ async function startXR(pos){
   const fromHome=mode==='home';
   const wasPlaying=playing;
   const ride=xrRide={session:null};
-  let renderer,loader,steps,dashboard;
+  let renderer,loader,dashboard;
   let centered=false,started=false;
   let oldToneMapping;
   const oldRate=rate;
@@ -360,22 +364,21 @@ async function startXR(pos){
   function restore(){
     if(xrRide!==ride)return;
     xrRide=null;
-    steps?.return();
     loader?.dispose();
     dashboard?.dispose();
     if(renderer){
       renderer.setAnimationLoop(null);
       renderer.xr.enabled=false;
       renderer.toneMapping=oldToneMapping;
-      if(!engine)renderer.dispose();
     }
     stage.hidden=false;
     document.documentElement.removeAttribute('data-immersive');
     enterXR.disabled=false;
+    status(ui.ready);
     opening=false;
     waiting();
     engine?.setXRSeat(false);
-    if(!engine||(!started&&fromHome)){home();return}
+    if(!started&&fromHome){home();return}
     engine.resize();
     pause();setSpeed(oldRate);resetHead();
     if(started)message('已返回网页，旅程已暂停');
@@ -394,6 +397,7 @@ async function startXR(pos){
     // requestSession must be called inside the original click, before loading assets.
     const sessionRequest=navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
     enterXR.disabled=true;
+    status(ui.opening);
     pause();hideSpeeds();resetHead();
     opening=true;
     prepareTrack();
@@ -402,14 +406,14 @@ async function startXR(pos){
     session.addEventListener('visibilitychange',()=>{
       if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
     });
-    if(session.supportedFrameRates?.includes(90) && session.frameRate!==90){
+    if(session.updateTargetFrameRate && session.supportedFrameRates?.includes(90) && session.frameRate!==90){
       session.updateTargetFrameRate(90).catch(console.warn);
     }
     stage.hidden=true;
     document.documentElement.setAttribute('data-immersive','');
-    const three=await getRide();
+
     if(xrRide!==ride)return;
-    renderer=engine?.renderer ?? three.createRenderer($('game'));
+    renderer=engine.renderer;
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
     xr.setReferenceSpaceType('local');
@@ -419,10 +423,7 @@ async function startXR(pos){
     if(xrRide!==ride)return;
     xr.setFoveation(1);
     renderer.toneMapping=4;
-    if(!engine||warmup.length)loader=loadingScreen(three);
-    if(!engine){
-      steps=three.worldSteps($('game'),false,renderer);
-    }
+    if(warmup.length)loader=loadingScreen(three);
     session.addEventListener('selectstart',event=>{
       if(started&&xrRide===ride&&session.visibilityState==='visible')dashboard.press(event.inputSource);
     });
@@ -455,19 +456,13 @@ async function startXR(pos){
         centered=true;
         return;
       }
-      if(steps){
-        const step=steps.next();
-        if(!step.done){loader.draw(renderer,...step.value);return}
-        engine=step.value;
-        steps=null;
-      }
       if(!started){
         if(engine.camera.parent!==engine.xrSeat)engine.setXRSeat(true);
         if(warmup.length){
           // Draw into the real XR target so shadow, reflection and stereo variants
           // match gameplay. The loading scene clears it before the frame is submitted.
           engine.draw(warmup.shift(),0,0,1);
-          loader.draw(renderer,99-warmup.length,'准备黑湖光影');
+          loader.draw(renderer,99-warmup.length,ui.warm);
           if(!warmup.length)engine.lakeReady=true;
           return;
         }
@@ -483,7 +478,7 @@ async function startXR(pos){
       advance(now,Math.min(.055,Math.max(0,(now-lastFrame)*.001)));
       lastFrame=now;
       dashboard.update(frame,space,pose,{
-        playing,muted,rate,place:chapters[chapter()][1],time:clockLabel(t),
+        playing,muted,rate,place:chapters[chapter()][1],time:clockLabel(t),duration:duration(),
         total:clockLabel(duration()),fraction:t/duration(),
       });
       // A paused train still follows the headset, without recomputing the world.
@@ -512,7 +507,7 @@ function showPanel(help){
  if(opening)return;
  hideSpeeds();finishScrub();resume=playing;if(playing)pause();
  panel.classList.toggle('help',help);set('kicker',help?'RIDE GUIDE':'ROUTE SELECT');
- set('panelTitle',help?'乘坐指南':'选择场景');
+ set('panelTitle',help?'乘坐指南':ui.choose);
  $('routePanel').hidden=help;$('info').hidden=!help;
  if(!help)panelContent();
  panel.showModal();panel.scrollTop=0;
@@ -611,3 +606,44 @@ window.addEventListener('pointermove',e=>{
 });
 stage.addEventListener('focusin',reveal);
 resizeDust();requestAnimationFrame(tick);
+
+async function board(){
+  set('launchText',ui.loading+'…');
+  set('windowRide',ui.window);
+  set('enterXR',ui.immersive);
+  document.documentElement.lang=lang;
+  $('pace').querySelector('span').textContent=ui.speed;
+  $('again').title=ui.restart;
+  $('sound').title=ui.mute;
+  $('back10').textContent='−10 '+ui.seconds;
+  $('forward10').textContent='+10 '+ui.seconds;
+  document.querySelector('.openMap.plain span').textContent=ui.route;
+  document.querySelector('.routeBtn').lastChild.textContent=ui.choose;
+  status(ui.loading);
+  try{
+    const track=prepareTrack();
+    [three]=await Promise.all([getRide(),checkXR]);
+    const steps=three.worldSteps($('game'),false,undefined,vrSupported);
+    while(true){
+      const step=steps.next();
+      if(step.done){engine=step.value;break}
+      status((lang==='zh'?step.value[1]:ui.build)+' · '+step.value[0]+'%');
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    }
+    // The headset can create stereo render targets only after the user starts VR.
+    // Keep audio optional so an unavailable soundtrack never blocks the ride.
+    await Promise.race([track,new Promise(resolve=>setTimeout(resolve,1200))]);
+    ready=true;
+    readEntry();
+    status(ui.ready);
+    $('launch').disabled=$('windowRide').disabled=false;
+  }catch(error){
+    console.error(error);
+    status(ui.failed);
+    set('launchText',ui.retry);
+    $('launch').setAttribute('aria-label',ui.retry);
+    $('launch').disabled=false;
+    $('launch').onclick=()=>location.reload();
+  }
+}
+board();

@@ -197,6 +197,10 @@ html[data-immersive],html[data-immersive] body{background:transparent}
 #stage[data-view="home"] #enterXR,#stage:has(#loading:not([hidden])) #enterXR{display:none}
 #enterXR:disabled{opacity:.5;cursor:wait}
 #launchText{display:inline-block}
+#launch:disabled,#windowRide:disabled{cursor:wait;filter:saturate(.55);opacity:.82;transform:none}
+#ready{font:500 clamp(13px,1.2vw,18px)/1.5 var(--serif);color:#ffe4ac;text-shadow:0 1px 4px #000;margin-top:12px;letter-spacing:.04em}
+#ready:before,#ready:after{content:'✦';padding:0 .72em;color:#d7ae62}
+#home .routeBtn{margin-top:.65em}
 #destinations{padding-top:4px}
 @media(max-width:480px){#launch{min-width:10.1em}}
 /* Transport controls use the same brass trim as the scene menu. */
@@ -314,9 +318,10 @@ html[data-immersive],html[data-immersive] body{background:transparent}
    <h1>霍格沃茨</h1>
    <div class="sub"><i></i><h2>魔法过山车</h2><i></i></div>
    <div class="actions">
-    <button id="launch" class="ticket primary" aria-label="开始实时 3D 乘坐"><svg><use href="#box"/></svg><span id="launchText">开始旅程</span></button>
-    <button id="windowRide" type="button" hidden>窗口模式</button>
+    <button id="launch" disabled class="ticket primary" aria-label="开始实时 3D 乘坐"><svg><use href="#box"/></svg><span id="launchText">正在加载…</span></button>
+    <button id="windowRide" disabled type="button" hidden>窗口模式</button>
    </div>
+   <div id="ready" role="status" aria-live="polite">正在准备魔法列车</div>
    <button class="routeBtn openMap"><svg><use href="#map"/></svg>选择场景</button>
   </div>
   <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN</span></div>
@@ -371,5 +376,16 @@ html[data-immersive],html[data-immersive] body{background:transparent}
    </div>
  </dialog>
 </main>
-<script type="module" src="./boarding.js?v=8"></script>
+<script>
+  // This must still work when the application script itself cannot be loaded.
+  const failBoot=()=>{
+    document.getElementById('ready').textContent='加载失败，请检查网络 · Unable to load';
+    document.getElementById('launchText').textContent='重新加载 / Retry';
+    const button=document.getElementById('launch');
+    button.disabled=false;
+    button.onclick=()=>location.reload();
+  };
+  const bootTimer=setTimeout(failBoot,30000);
+  import('./ride.js?v=9').catch(failBoot).finally(()=>clearTimeout(bootTimer));
+</script>
 </html>
