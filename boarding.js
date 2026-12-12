@@ -25,7 +25,7 @@ const captions=[
 ];
 
 let pending;
-const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=7').catch(e=>{pending=null;throw e});
+const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=8').catch(e=>{pending=null;throw e});
 const preload=()=>getRide().catch(()=>{});
 if(!navigator.connection?.saveData){
  window.addEventListener('load',()=>{if('requestIdleCallback' in window)requestIdleCallback(preload,{timeout:900});else setTimeout(preload,350)},{once:true});
@@ -355,7 +355,7 @@ async function startXR(pos){
   const oldRate=rate;
   // These are the first visible poses for the flying herd, harbour and lake
   // effects. Their materials and geometry otherwise upload in the middle of a bend.
-  const warmup=pos<134 && !engine?.lakeReady ? [120.5,123.5,128] : [];
+  const warmup=pos<174 && !engine?.lakeReady ? [116,120.5,123.5,128,165.5] : [];
 
   function restore(){
     if(xrRide!==ride)return;
@@ -402,6 +402,9 @@ async function startXR(pos){
     session.addEventListener('visibilitychange',()=>{
       if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
     });
+    if(session.supportedFrameRates?.includes(90) && session.frameRate!==90){
+      session.updateTargetFrameRate(90).catch(console.warn);
+    }
     stage.hidden=true;
     document.documentElement.setAttribute('data-immersive','');
     const three=await getRide();
@@ -410,7 +413,7 @@ async function startXR(pos){
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
     xr.setReferenceSpaceType('local');
-    xr.setFramebufferScaleFactor(.88);
+    xr.setFramebufferScaleFactor(.76);
     xr.enabled=true;
     await xr.setSession(session);
     if(xrRide!==ride)return;
