@@ -1,6 +1,8 @@
 # 霍格沃茨魔法过山车 · PICO 全空间版
 
-[开始旅程](https://picopako.github.io/hogwarts/) · [从黑湖出发](https://picopako.github.io/hogwarts/#t=123) · [直达城堡](https://picopako.github.io/hogwarts/#t=294)
+在线体验 · <https://picopako.github.io/hogwarts/>
+
+[从黑湖出发](https://picopako.github.io/hogwarts/#t=123) · [直达城堡](https://picopako.github.io/hogwarts/#t=294)
 
 坐上魔法列车，沿着约 20 分钟的路线穿越车站、禁林、黑湖和城堡。可以从 42 个场景中的任意一站出发。
 
