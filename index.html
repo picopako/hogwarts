@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090e15">
+<meta name="color-scheme" content="dark">
+<link rel="preload" as="image" href="skyrail.jpg" fetchpriority="high">
+<link rel="icon" type="image/svg+xml" href="star.svg">
+<meta name="description" content="登上魔法过山车，穿越禁林、黑湖和城堡。20 分钟第一人称实时 3D 旅程，可在 42 个场景之间自由切换。">
+<title>霍格沃茨 · 魔法过山车</title>
+<style>:root{--ivory:#fff1ce;--gold:#f5d092;--line:#d6af6c;--ink:#131318;--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--latin:Baskerville,"Times New Roman",serif;--inset:clamp(22px,4.25vw,86px);--top:clamp(24px,5.9vh,72px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body,html,main{margin:0;width:100%;height:100%;overflow:hidden;background:#080d14}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ivory);user-select:none;-webkit-user-select:none}
+main{position:relative;isolation:isolate}
+#icons{position:absolute;width:0;height:0}
+h1,h2,p{margin:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:.58em;font:inherit;font-weight:500;color:inherit;background:none;border:0;cursor:pointer;white-space:nowrap;transition:color .2s,filter .22s,transform .2s,background .22s,border-color .22s;padding:0}
+button:is(:hover,:focus-visible){color:#ffdc94;filter:brightness(1.15)}
+button:active{transform:scale(.965)}
+:focus-visible{outline:2px solid #f9cf80;outline-offset:5px}
+button svg,.foot svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden],#stage:not([data-view="world"]) #game,#stage:not([data-view="home"]) #home,[data-view="home"] :is(.bar,#touch,.vignette){display:none!important}
+#game,.vignette,#home,.panorama,.shade,#dust,#touch,#loading{position:absolute;inset:0;width:100%;height:100%}
+.vignette{background:radial-gradient(ellipse 75% 77% at 50% 48%,transparent 55%,#07040a46 90%,#0903086b);pointer-events:none}
+#touch{touch-action:none}
+#home{overflow:hidden}
+.panorama{background:center 47%/cover no-repeat url("skyrail.jpg");inset:-1.9%;width:104%;height:104%;transition:transform 1.2s ease-out}
+.shade{background:linear-gradient(90deg,#040a13d9 0%,#0a101ab8 26%,#0e17214a 48%,transparent 70%),linear-gradient(0deg,#030913d9,transparent 26%,transparent 72%,#050b1647),radial-gradient(ellipse at 52% 45%,transparent 54%,#090b1170 100%)}
+#dust{pointer-events:none}
+.frame{position:absolute;inset:clamp(12px,1.65vw,32px);border:1px solid #e7c58342;pointer-events:none;
+background:
+linear-gradient(90deg,#caa566,transparent 20%,transparent 80%,#caa566) top/100% 1px no-repeat,
+linear-gradient(90deg,#caa566,transparent 20%,transparent 80%,#caa566) bottom/100% 1px no-repeat,
+linear-gradient(#caa566,transparent 22%,transparent 78%,#caa566) left/1px 100% no-repeat,
+linear-gradient(#caa566,transparent 22%,transparent 78%,#caa566) right/1px 100% no-repeat}
+.frame:before,.frame:after{content:"";position:absolute;top:-4px;left:-4px;width:6px;height:6px;border:1px solid #dfbd7d;background:#3a3024;transform:rotate(45deg);box-shadow:inset 0 0 0 1.5px #302319,inset 0 0 0 4px #eec685}
+.frame:after{left:auto;right:-4px}
+.brand,.foot,.tools,.bar{position:absolute;display:flex;align-items:center;z-index:3}
+.brand{left:var(--inset);top:calc(var(--top) - 3px);color:var(--ivory);gap:12px;filter:drop-shadow(0 2px 5px #14101a99)}
+.platform{height:52px;width:52px;color:var(--gold)}
+.brand span{font:500 19px/1.15 var(--latin);letter-spacing:3.1px}
+.brand small{display:block;font-size:9px;letter-spacing:2.95px;margin-top:5px;color:var(--gold)}
+.tools{top:var(--top);right:var(--inset);gap:13px}
+.circle{width:42px;height:42px;border:1px solid #f6da9c88;border-radius:50%;background:#0b101a61;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.circle:hover{background:#5943298c;border-color:#f3d290}
+.hero{position:absolute;left:26%;top:48%;transform:translate(-50%,-50%);display:flex;align-items:center;flex-direction:column;font-size:min(7.22vw,12.2vh,158px);white-space:nowrap;text-align:center}
+.snitch{display:block;width:2em;overflow:visible;margin-bottom:.13em;filter:drop-shadow(0 2px 3px #381e0d) drop-shadow(0 0 10px #ffc66155);animation:hover 5s ease-in-out infinite}
+@keyframes hover{50%{transform:translateY(-5px)}}
+h1{font:900 1em/1.22 var(--serif);letter-spacing:.073em;padding-left:.073em;background:linear-gradient(#f0c67d 1%,#fff7d6 25%,#ffedc1 51%,#dfac61 85%,#ffe4a5 99%);color:var(--gold);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #6a4928) drop-shadow(0 5px 14px #0009)}
+.sub{width:96%;display:flex;align-items:center;gap:.16em;margin:.075em 0 .49em}
+.sub h2{font:700 .381em/1.6 var(--serif);letter-spacing:.31em;margin-right:-.31em;color:#f5deb1;text-shadow:0 3px 9px #000}
+.sub i{height:1px;position:relative;flex:1;background:linear-gradient(90deg,transparent,var(--line))}
+.sub i:last-child{transform:scaleX(-1)}
+.sub i:after{content:"";width:.058em;height:.058em;top:50%;transform:translateY(-50%) rotate(45deg);position:absolute;right:0;background:#e8c788;box-shadow:0 0 0 2px #30291c,0 0 0 3px #bc985e}
+.actions{display:flex;gap:.175em;justify-content:center}
+.ticket{--cut:9px;position:relative;font:600 max(.19em,16px)/1 var(--serif);letter-spacing:.115em;min-width:10.35em;min-height:3em;color:#ffe9bb;background:linear-gradient(130deg,#e8c693,#aa8050 32%,#fae1ae 67%,#b88c52);clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut))}
+.ticket:before,.ticket:after{content:"";position:absolute;inset:1px;background:#171b22;clip-path:inherit;z-index:-1;transition:background .2s}
+.ticket:after{inset:4px;border:1px solid #c2a66f61;background:transparent}
+.ticket svg{width:1.2em;height:1.2em;stroke-width:1.5}
+.ticket.primary{color:#261909;background:#ffde99}
+.ticket.primary:before{background:linear-gradient(105deg,#dfb671,#ffe6ad 49%,#e4bc7d)}
+.ticket.primary:after{border:1px solid #77512394}
+.ticket.primary:hover{color:#18120b;filter:brightness(1.1)}
+.ticket:hover{transform:translateY(-2px)}
+.ticket:active{transform:translateY(1px)}
+.routeBtn{margin-top:1.8em;font:500 max(.154em,15px)/1.35 var(--serif);letter-spacing:.12em;color:#f2dbaa;text-shadow:0 1px 6px #000;gap:.65em;padding:5px 8px}
+.routeBtn svg{width:1.2em;height:1.2em}.routeBtn svg:last-child{width:.9em;height:.9em}
+.foot{bottom:var(--top);left:var(--inset);right:var(--inset);justify-content:space-between;color:#e6d5b5bc;font-size:12px;letter-spacing:.12em;gap:22px}
+.foot span,.flourish{display:flex;align-items:center;gap:10px}
+.foot svg{width:17px;height:17px}
+.flourish{flex:1;opacity:.68;color:#e1ba7a}
+.flourish svg{width:14px;height:14px}
+.flourish:before,.flourish:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e3ba7115,#e3ba7199)}
+.flourish:after{transform:scaleX(-1)}
+#spec{font:14px var(--latin);letter-spacing:.14em}#spec span{font-size:9px;color:#d9aa61}
+.upper,.lower{left:0;right:0;padding:0 var(--inset);transition:opacity .45s;pointer-events:none}
+.bar button,.bar input{pointer-events:auto}
+.upper{top:0;padding-top:var(--top);padding-bottom:58px;gap:18px;background:linear-gradient(#030611b3,transparent);text-shadow:0 2px 5px #000}
+.location{display:grid;gap:3px}.location small,.tabBrand{font:12px var(--latin);letter-spacing:.18em;color:var(--gold)}.location span{font:600 21px var(--serif);letter-spacing:.1em}
+.lower{bottom:0;display:flex;flex-direction:column;padding-top:72px;padding-bottom:calc(var(--top)*.68);background:linear-gradient(transparent,#04070ce0)}
+.controls{display:flex;align-items:center;width:100%;gap:22px;text-shadow:0 1px 5px #000}
+.controls button{height:42px;min-width:28px}
+.controls .plain{text-shadow:inherit;font-size:15px;letter-spacing:.04em}
+.controls svg{width:23px;height:23px}
+.controls .plain svg{width:19px}
+.timestamp{font:14px system-ui;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.timestamp b{padding:0 9px;font-weight:normal;opacity:.54}
+.spacer{flex:1}.timestamp #total{opacity:.78}
+#speedometer{font:15px var(--latin);letter-spacing:.12em;color:#ffe6a8}
+#timeline{position:relative;width:100%;height:25px;display:flex;align-items:center}
+#scrub{margin:0;appearance:none;-webkit-appearance:none;background:linear-gradient(to right,#fed992 var(--t,0%),#ffffff4a var(--t,0%)) center/100% 3px no-repeat;width:100%;height:25px;cursor:pointer;touch-action:none}
+#scrub::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:11px;height:11px;transform:rotate(45deg);background:#ffe4a6;box-shadow:0 0 12px #ffc767;border:1px solid #fff5db}
+#scrub::-moz-range-thumb{width:11px;height:11px;transform:rotate(45deg);background:#ffe4a6;border:1px solid #fff5db}
+#marks{position:absolute;inset:0;pointer-events:none}
+#marks i{position:absolute;top:50%;width:5px;height:5px;transform:translate(-50%,-50%) rotate(45deg);background:#ffefca}
+.tools{transition:opacity .45s}
+.hiddenUI,.hiddenUI #touch{cursor:none}
+.hiddenUI :is(.tools,.bar),.hiddenUI .bar :is(button,input){opacity:0;pointer-events:none}
+#loading{z-index:5;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;background:#070e18a6;pointer-events:none;font:18px var(--serif);letter-spacing:.18em}
+.spinner{width:47px;height:47px;border:1px solid #e4be713d;border-top:2px solid var(--gold);border-radius:50%;animation:rotate 1s infinite linear}
+@keyframes rotate{to{transform:rotate(360deg)}}
+#notice{position:absolute;z-index:6;left:50%;top:69%;transform:translate(-50%,9px);opacity:0;text-align:center;transition:all .22s;pointer-events:none;background:#10141dde;border:1px solid #bf9b5c6b;padding:10px 20px;color:#fff0cf;font-size:14px;letter-spacing:.05em;max-width:90%;width:max-content;border-radius:4px}
+#notice.show{opacity:1;transform:translate(-50%,0)}
+dialog{padding:26px 36px 36px;color:#ffeac5;background:linear-gradient(125deg,#19202b,#0b1019 80%);border:1px solid #c69d66a1;box-shadow:inset 0 0 0 4px #0e131b,inset 0 0 0 5px #d5b5763d,0 30px 120px #0009;width:min(92vw,1020px);max-height:86vh;overflow:auto;scrollbar-color:#967547 transparent;scrollbar-width:thin}
+dialog::backdrop{background:#03050abf;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+dialog.help{width:min(92vw,540px)}
+.panelTop{display:flex;align-items:center;justify-content:space-between}
+#close{width:35px;height:35px}
+dialog h2{font:600 30px/1.3 var(--serif);letter-spacing:.16em;margin-bottom:22px}
+#info{line-height:1.8;font-size:14px;color:#efe7d7cf}
+#info strong{color:var(--gold);font-weight:600;padding-right:.35em}
+#info p+p{margin-top:12px}
+.keys{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:18px 0;border-block:1px solid #bb995440;padding:16px 0}
+kbd{font:13px system-ui;text-align:center;padding:2px 7px;border:1px solid #f1d09755;color:var(--ivory);border-radius:4px}
+#destinations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
+.stop{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;text-align:left;border:1px solid #af916652;overflow:hidden;background:#171925}
+.stop img{width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .4s}
+.stop span{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:28px 13px 11px;position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#040711f2);font:600 16px var(--serif);letter-spacing:.06em;text-shadow:0 2px 6px #000}
+.stop small{font:12px system-ui;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.stop:hover img{transform:scale(1.045)}
+.stop:hover,.stop.now{border-color:var(--gold);color:var(--gold)}
+@media(max-width:900px){
+ .hero{left:29%;font-size:min(8.2vw,12vh)}.ticket{min-width:9em}.tools{gap:9px}
+ .controls{gap:16px}.foot{font-size:11px}#spec{font-size:12px}
+ #destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-aspect-ratio:10/11){
+ :root{--inset:7vw;--top:max(5.4vh,env(safe-area-inset-top))}
+ .hero{left:50%;top:55%;font-size:min(16vw,10.2vh)}
+ .panorama{background-position:58% center}
+ .shade{background:linear-gradient(#050913b0,transparent 20%,#06111ea1 48%,#050d1ad4 86%)}
+ .brand{gap:7px}.brand span{font-size:14px;letter-spacing:2px}.brand small{font-size:7px;letter-spacing:1.99px}
+ .platform{width:40px;height:40px}.circle{width:34px;height:34px}.circle svg{width:17px;height:17px}
+ .actions{margin-top:1.8vh;gap:14px}.ticket{min-width:36vw;min-height:50px}
+ .foot{gap:9px;letter-spacing:0}.foot span{gap:6px}#spec{letter-spacing:.06em}
+ .upper{gap:9px}.location span{font-size:15px;letter-spacing:.02em}.location small{font-size:10px}
+ .controls{gap:10px}.controls .plain{font-size:13px}.controls svg{width:19px}.timestamp{font-size:12px}.timestamp b{padding:0 3px}
+ #again,#speedometer,.openMap.plain span{display:none}
+ dialog{padding:20px}.stop span{font-size:13px;padding:25px 6px 7px;letter-spacing:0}.stop small{font-size:10px}
+ #destinations{gap:10px 8px}.sub{margin-top:.2em}
+}
+@media(max-height:560px) and (orientation:landscape){
+ :root{--top:6vh;--inset:5vw}
+ .hero{font-size:11.8vh;left:29%;top:51%}.brand{gap:6px}.brand span{font-size:12px;letter-spacing:2px}.brand small{font-size:7px;letter-spacing:1.6px;margin-top:2px}.platform{width:35px;height:35px}
+ .snitch{width:1.6em;margin-bottom:0}.actions{gap:12px}.ticket{min-width:9em;font-size:13px}.sub{margin-bottom:.35em}.routeBtn{font-size:13px;margin-top:.8em}
+ .foot{font-size:10px;bottom:5vh}.foot svg{width:14px;height:14px}#spec{font-size:11px}
+ .circle{width:33px;height:33px}.circle svg{width:17px;height:17px}
+ .upper{gap:14px}.location span{font-size:15px}.location small{font-size:10px}.controls{gap:12px}
+}
+@media(max-width:370px){.brand span{display:none}.timestamp b,#total{display:none}.ticket{font-size:14px}.location small{display:none}}
+@media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}
+
+/* Chapter titles follow the original lower-left camera framing. */
+#signpost{display:none;position:absolute;pointer-events:none;left:5.05%;bottom:9.5%;font:400 clamp(19px,2.5vw,58px)/1.22 "Times New Roman",serif;color:#fff7e8;text-shadow:0 2px 5px #0009,0 0 8px #402a1759;opacity:0}
+#signpost:after{content:"";display:block;height:1px;margin-top:.12em;background:linear-gradient(90deg,#fff1cf,#f7ecc1b0);width:72%}
+[data-view=world].hiddenUI #signpost{display:block}
+@media(max-width:480px){.controls{gap:6px}.controls .plain{font-size:12px;letter-spacing:0}.timestamp{letter-spacing:0;font-size:11px}.timestamp b{padding:0 2px}}
+#panel .panelTop{position:sticky;top:-26px;z-index:3}
+#panel .panelTop .circle{background:#101622ee}
+
+#loading.boarding{background:linear-gradient(0deg,#030711c9,#070e19be),url("skyrail.jpg") 50% center / cover no-repeat}
+.loaderContent{display:flex;align-items:center;flex-direction:column;gap:22px;justify-content:center}
+.loaderTrack{display:grid;place-items:center;position:relative}
+.loaderTrack .spinner,.loaderTrack svg{grid-area:1/1}
+.loaderTrack svg{width:27px;height:27px;color:#ffdf9e;filter:drop-shadow(0 0 9px #ffdf8d99)}
+#loading .loaderContent output,#loading .meter{display:none}
+#loading.boarding .meter{display:block;height:2px;width:min(305px,64vw);background:#fff1ca26}
+#loading.boarding .meter i{display:block;background:linear-gradient(90deg,#916439,#ffe6ad);height:100%;width:var(--done);transition:width .3s}
+#loading.boarding output{display:block;font:15px var(--latin);letter-spacing:.14em;color:#f8d79a}
+#loading.boarding .spinner{width:70px;height:70px}
+#stage:has(#loading.boarding) .lower{opacity:0;pointer-events:none}
+#stage:has(#loading.boarding) .bar.lower button,#stage:has(#loading.boarding) .bar.lower input{pointer-events:none}
+#stage:has(#loading.boarding) #homeBtn{pointer-events:auto;position:relative;z-index:10}
+#stage:has(#loading.boarding) .upper,#stage:has(#loading.boarding) .tools{z-index:6}
+#panel[open]:not(.help){display:flex;flex-direction:column;overflow:hidden}
+#panel[open] #routePanel{min-height:0;display:flex;flex-direction:column}
+#panel[open] #destinations{overflow:auto;padding-right:5px;scrollbar-width:thin;scrollbar-color:#b6925780 transparent;overscroll-behavior:contain}
+#panel .panelTop{position:static}
+/* Each chapter keeps the camera's 16:9 frame inside the scrolling grid. */
+#panel[open] #destinations{grid-auto-rows:max-content;align-content:start;flex:1 1 auto;min-height:0}
+#destinations .stop{align-self:start;aspect-ratio:16/9;width:100%;min-height:0}
+#destinations .stop img{position:absolute;inset:0;width:100%;height:100%}
+@media(max-height:540px) and (orientation:landscape){
+ #panel:not(.help){padding:12px 24px;max-height:94svh}
+ #panel:not(.help) .panelTop{float:right;height:32px}
+ #panel:not(.help) #panelTitle{font-size:21px;margin-bottom:9px;align-self:flex-start}
+ #panel:not(.help) .tabBrand{font-size:10px}
+ #panel:not(.help) #destinations{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#info{font-size:1rem}
+#launch{min-width:10.65em}
+html[data-immersive],html[data-immersive] body{background:transparent}
+#windowRide{font:600 15px/1 var(--serif);padding:0 .95em;border:1px solid #f5d0928c;border-radius:4px;background:#171b22bc}
+#enterXR{padding:0 .75em;min-height:40px;border:1px solid #f5d0928c;border-radius:6px;background:#0b101a8c}
+#stage[data-view="home"] #enterXR,#stage:has(#loading:not([hidden])) #enterXR{display:none}
+#enterXR:disabled{opacity:.5;cursor:wait}
+#launchText{display:inline-block}
+#destinations{padding-top:4px}
+@media(max-width:480px){#launch{min-width:10.1em}}
+/* Transport controls use the same brass trim as the scene menu. */
+#stage .controls{gap:clamp(10px,1.45vw,24px)}
+#stage .controls button{min-height:42px;touch-action:manipulation}
+#stage .controls #toggle{min-width:40px}
+#stage .controls .skip,#pace{padding:0 13px;min-width:58px;line-height:1;gap:3px;color:#ffebc5;font:500 15px/1 system-ui,sans-serif;border-radius:7px;border:1px solid #d5b37561;background:#090d16aa;font-variant-numeric:tabular-nums}
+#stage .controls .skip:hover,#stage .controls .skip:focus-visible,#pace:hover,#pace[aria-expanded=true]{background:#422f1ce6;color:#ffe4a4;border-color:#f7d092}
+.skipName{padding-right:5px}
+#speedControl{position:relative}
+#pace{gap:9px;min-width:104px}
+#pace b{font-weight:600;color:#ffe1a3;font-size:16px}
+#speeds{position:absolute;z-index:8;bottom:calc(100% + 10px);right:0;display:grid;grid-template-columns:repeat(2,1fr);gap:4px;width:174px;border-radius:9px;background:#0b111df7;border:1px solid #e5bf7b91;box-shadow:0 9px 30px #0007;padding:7px;pointer-events:auto}
+#speeds button{font:500 15px/1 system-ui;border-radius:5px;border:1px solid transparent;font-variant-numeric:tabular-nums}
+#speeds button[aria-pressed="true"]{border-color:#e2bf7f;color:#261909;background:linear-gradient(114deg,#e7c17f,#ffe9b4)}
+#speeds button:not([aria-pressed="true"]):hover{background:#ffffff18}
+#timeline,#scrub{height:38px}
+#scrub{background-size:100% 5px;outline-offset:0}
+#scrub::-webkit-slider-thumb{height:14px;width:14px}
+#scrub::-moz-range-thumb{height:14px;width:14px}
+#marks{inset-inline:7px}
+#timelineTip{position:absolute;bottom:calc(100% + 51px);max-width:95%;white-space:nowrap;transform:translateX(-50%);pointer-events:none;background:#07101af2;color:#fff0d1;border:1px solid #dcb67989;border-radius:5px;box-shadow:0 4px 24px #0006;padding:9px 13px;font:500 14px/1.4 system-ui;font-variant-numeric:tabular-nums}
+#stage .bar.lower{padding-bottom:max(10px,env(safe-area-inset-bottom),calc(var(--top)*.49))}
+#stage .bar.lower .controls{justify-content:flex-start}
+@media(max-width:800px){
+ #stage .controls .skip,#pace{padding-inline:9px;font-size:14px;min-width:54px}
+ .skipName,#speedometer,#again{display:none}
+ #stage .controls{gap:8px}
+}
+@media(max-width:530px){
+ #stage .bar.lower{padding-inline:4vw}
+ #stage .controls{gap:5px}
+ #stage .controls .skip,#pace{padding:0 6px;font-size:14px;min-width:50px}
+ #stage .controls #toggle{min-width:34px}
+ #stage .controls .openMap{width:34px}
+ .timestamp{font-size:12px;letter-spacing:0;margin-left:4px}
+ .timestamp b{padding:0 2px}
+ #pace span{display:none}
+ #pace b{font-size:14px}
+ #timeline,#scrub{height:44px}
+ #timelineTip{bottom:calc(100% + 50px)}
+}
+@media(max-width:370px){
+ #stage .controls{gap:3px}
+ #stage .controls .skip{min-width:47px;padding:0 4px}
+}
+@media(max-width:320px){
+ #stage .controls .skip{min-width:41px;font-size:13px}
+ #stage .controls .skip span{display:none}
+ #stage .controls{gap:2px}
+}
+@media(max-height:379px) and (orientation:landscape){
+ #speeds{width:288px;grid-template-columns:repeat(4,1fr)}
+}
+
+#stage:has(#speeds:not([hidden])) #notice{display:none}
+#stage .controls #pace,#stage .controls .skip{position:relative;z-index:1}
+#speeds{bottom:calc(100% + 9px)}
+@media(hover:none){#stage .controls .skip:hover{background:#090d16aa;border-color:#d5b37561}}
+
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" id="icons" aria-hidden="true">
+<symbol id="play" viewBox="0 0 24 24"><path d="M6.7 4.1q0-1.45 1.26-.76l13 7.9q1.15.76 0 1.52l-13 7.9q-1.26.7-1.26-.76Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4h5v16H5zM14 4h5v16h-5z"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="m12 1.9 9.1 5.15v9.9L12 22.1l-9.1-5.15v-9.9zM3 7l9 5 9-5M12 12v10M7.4 4.5l9 5v3.6"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M2 5.5 8.5 3l7 2.5L22 3V18.5L15.5 21l-7-2.5L2 21zM8.5 3v15.5M15.5 5.5V21"/></symbol>
+<symbol id="restart" viewBox="0 0 24 24"><path d="M4.2 9.2a8.3 8.3 0 1 1-.1 5.2M4 3.9v5.6h5.6"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M2 9h4l5.5-4.5v15L6 15H2zM15.1 8.8q3.2 3.2 0 6.4M18 5.9q6 6.1 0 12.2"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M2 9h4l5.5-4.5v15L6 15H2zM16 9.2l5.6 5.6M16 14.8l5.6-5.6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3.5 9V3.5H9m6 0h5.5V9m0 6v5.5H15m-6 0H3.5V15"/></symbol>
+<symbol id="small" viewBox="0 0 24 24"><path d="M9 3.5V9H3.5M20.5 9H15V3.5M15 20.5V15h5.5m-17 0H9v5.5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><path d="M7.5 8c0-6 9-6 9-.6 0 3.55-4.5 3.4-4.5 7.4"/><circle cx="12" cy="19.3" r="1.1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="headset" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zm18 0a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/></symbol>
+<symbol id="homeIcon" viewBox="0 0 24 24"><path d="M3 10.4 12 3l9 7.4V21h-6v-7H9v7H3Z"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 0C13 9 14 11 23 12 14 13 13 15 12 24 11 15 10 13 1 12 10 11 11 9 12 0Z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<main id="stage" data-view="home">
+ <canvas id="game" aria-label="霍格沃茨过山车第一人称视角"></canvas>
+ <audio id="score" preload="auto"></audio>
+ <div class="vignette"></div>
+ <section id="home">
+  <div class="panorama"></div><div class="shade"></div><canvas id="dust"></canvas>
+  <div class="frame"></div>
+  <div class="brand">
+   <svg class="platform" viewBox="0 0 64 64" aria-label="九又四分之三站台">
+    <g stroke="currentColor" fill="none"><circle cx="32" cy="32" r="28" stroke-width="1.2"/><circle cx="32" cy="32" r="25.2" stroke-width=".6"/><path d="M37 31h12" stroke-width="1.4"/></g>
+    <g fill="currentColor" font-family="Baskerville,Georgia,serif" font-weight="bold"><text x="13" y="44.5" font-size="38">9</text><text x="38.5" y="28.5" font-size="15">3</text><text x="38.7" y="43" font-size="15">4</text></g>
+   </svg>
+   <span>HOGWARTS<small>ROLLER COASTER</small></span>
+  </div>
+  <div class="hero">
+   <svg class="snitch" viewBox="0 0 300 94" aria-hidden="true">
+    <defs>
+     <linearGradient id="goldfeather" x1="0" y1="1" x2=".2" y2="0"><stop stop-color="#a66b33"/><stop offset=".46" stop-color="#f9d994"/><stop offset=".86" stop-color="#fff8d7"/><stop offset="1" stop-color="#e8be74"/></linearGradient>
+     <radialGradient id="orb" cx=".34" cy=".27" r=".78"><stop stop-color="#fffde6"/><stop offset=".25" stop-color="#ffe293"/><stop offset=".62" stop-color="#c18c3c"/><stop offset=".84" stop-color="#633413"/><stop offset="1" stop-color="#dbb56a"/></radialGradient>
+     <g id="feather" fill="url(#goldfeather)">
+      <path d="M139 64C106 21 57 18 21 9 55 29 99 22 139 64Z"/>
+      <path d="M136 63C99 27 57 30 30 18 59 39 99 31 136 63Z"/>
+      <path d="M135 65C95 33 62 40 39 28 65 46 99 40 135 65Z"/>
+      <path d="M133 66C96 43 66 47 50 37 71 55 104 47 133 66Z"/>
+      <path d="M133 68C102 50 80 57 65 46 80 64 113 55 133 68Z"/>
+      <path d="M133 70C113 58 93 64 81 55 93 69 110 62 133 70Z"/>
+      <path d="M136 67Q120 35 93 29Q117 41 136 67Z"/>
+      <path fill="none" stroke="#e4c181" stroke-width=".8" d="M22 8Q35 12 76 20T141 63M95 24Q125 26 141 61"/>
+     </g>
+    </defs>
+    <use href="#feather"/><use href="#feather" transform="translate(300,0)scale(-1,1)"/>
+    <circle cx="150" cy="63" r="17.2" fill="url(#orb)" stroke="#ffeabc" stroke-width="1.4"/>
+    <g fill="none" stroke="#835022" stroke-width="1.25"><path d="M134 58Q151 64 155 79M136 53Q156 56 161 75M154 68Q158 61 166 58M143 78Q135 69 134 61"/><path stroke="#fff4c7" d="M135 55Q154 60 158 77M149 66Q159 50 164 56"/></g>
+    <g fill="#fff1bc"><path d="M150 12l1.6 10 6 2-6 1.6-1.6 10-1.6-10-6-1.6 6-2z"/><circle cx="131" cy="35" r="1.4"/><circle cx="169" cy="35" r="1.4"/></g>
+   </svg>
+   <h1>霍格沃茨</h1>
+   <div class="sub"><i></i><h2>魔法过山车</h2><i></i></div>
+   <div class="actions">
+    <button id="launch" class="ticket primary" aria-label="开始实时 3D 乘坐"><svg><use href="#box"/></svg><span id="launchText">开始旅程</span></button>
+    <button id="windowRide" type="button" hidden>窗口模式</button>
+   </div>
+   <button class="routeBtn openMap"><svg><use href="#map"/></svg>选择场景</button>
+  </div>
+  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN</span></div>
+ </section>
+ <div id="signpost" aria-hidden="true"></div>
+ <div id="touch" aria-label="点击暂停或继续，拖动环视"></div>
+ <div class="bar upper">
+   <button id="homeBtn" class="circle" title="返回首页"><svg><use href="#homeIcon"/></svg></button>
+   <div class="location"><small id="mode"></small><span id="place"></span></div>
+ </div>
+ <div class="tools">
+   <button id="sound" class="circle" title="静音 (M)"><svg><use href="#vol"/></svg></button>
+   <button id="guide" class="circle" title="操作说明 (?)"><svg><use href="#help"/></svg></button>
+   <button id="enterXR" type="button" hidden>进入全空间</button>
+   <button id="screen" class="circle" title="全屏 (F)"><svg><use href="#full"/></svg></button>
+ </div>
+ <div class="bar lower">
+  <div class="controls">
+   <button id="back10" class="skip" title="快退 10 秒"><span class="skipName">快退</span>−10<span>秒</span></button>
+   <button id="toggle" title="播放或暂停 (空格)"><svg><use href="#pause"/></svg></button>
+   <button id="forward10" class="skip" title="快进 10 秒"><span class="skipName">快进</span>+10<span>秒</span></button>
+   <button id="again" title="重新开始 (R)"><svg><use href="#restart"/></svg></button>
+   <div class="timestamp"><span id="time">00:00</span><b>/</b><span id="total"></span></div>
+   <span class="spacer"></span><span id="speedometer"></span>
+   <div id="speedControl">
+     <button id="pace" class="plain" title="播放倍速" aria-haspopup="true" aria-expanded="false" aria-controls="speeds"><span>倍速</span><b id="rateText">1×</b></button>
+     <div id="speeds" role="group" aria-label="播放倍速" hidden></div>
+   </div>
+   <button class="openMap plain" title="选择场景 (C)"><svg><use href="#map"/></svg><span>场景</span></button>
+  </div>
+  <div id="timeline"><div id="marks"></div><div id="timelineTip" aria-hidden="true" hidden></div><input id="scrub" type="range" value="0" min="0" max="100" step=".01" aria-label="调整旅程进度"></div>
+ </div>
+ <div id="notice" role="status"></div>
+ <div id="loading" hidden role="status">
+   <div class="loaderContent">
+    <div class="loaderTrack" aria-hidden="true"><div class="spinner"></div><svg><use href="#star"/></svg></div>
+    <span></span>
+    <div class="meter"><i></i></div>
+    <output></output>
+   </div>
+  </div>
+ <dialog id="panel">
+   <div class="panelTop"><div class="tabBrand" id="kicker"></div><button id="close" class="circle" title="关闭"><svg><use href="#exit"/></svg></button></div>
+   <h2 id="panelTitle"></h2>
+   <div id="routePanel">
+     <div id="destinations"></div>
+   </div>
+   <div id="info">
+    <p><strong>3D 乘坐</strong> 沿轨道自动行驶约 20 分钟。拖动环顾四周，松开回正。上、下方向键可切换倍速。</p>
+    <div class="keys"><span>暂停或继续</span><kbd>空格</kbd><span>前后跳转 10 秒</span><kbd>←　→</kbd><span>前后跳转 1 分钟</span><kbd>Shift + ← / →</kbd><span>调节倍速</span><kbd>↑　↓</kbd><span>重新出发</span><kbd>R</kbd><span>选择场景</span><kbd>C</kbd><span>静音</span><kbd>M</kbd><span>全屏</span><kbd>F</kbd><span>返回首页</span><kbd>Esc</kbd></div>
+    <p>轻点画面可暂停或继续。点击或拖动底部进度条可以直接跳转。点“倍速”可选择 0.5 至 4 倍速。</p>
+   </div>
+ </dialog>
+</main>
+<script type="module" src="./boarding.js?v=4"></script>
+</html>
