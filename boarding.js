@@ -25,7 +25,7 @@ const captions=[
 ];
 
 let pending;
-const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=4').catch(e=>{pending=null;throw e});
+const getRide=()=>pending??=import('./engine/BL5ICTOK.js?v=6').catch(e=>{pending=null;throw e});
 const preload=()=>getRide().catch(()=>{});
 if(!navigator.connection?.saveData){
  window.addEventListener('load',()=>{if('requestIdleCallback' in window)requestIdleCallback(preload,{timeout:900});else setTimeout(preload,350)},{once:true});
@@ -408,11 +408,11 @@ async function startXR(pos){
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
     xr.setReferenceSpaceType('local');
-    xr.setFramebufferScaleFactor(1);
+    xr.setFramebufferScaleFactor(.88);
     xr.enabled=true;
     await xr.setSession(session);
     if(xrRide!==ride)return;
-    xr.setFoveation(.35);
+    xr.setFoveation(.72);
     renderer.toneMapping=4;
     if(!engine){
       loader=loadingScreen(three);
@@ -469,7 +469,9 @@ async function startXR(pos){
         playing,muted,rate,place:chapters[chapter()][1],time:clockLabel(t),
         total:clockLabel(duration()),fraction:t/duration(),
       });
-      engine.draw(t,0,0,rate);
+      // A paused train still follows the headset, without recomputing the world.
+      if(!playing && t===engine.time)renderer.render(engine.world,engine.camera);
+      else engine.draw(t,0,0,rate);
     }
     renderer.setAnimationLoop((now,frame)=>{
       try{render(now,frame)}
