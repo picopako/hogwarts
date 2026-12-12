@@ -10,13 +10,13 @@ Take a 20-minute roller coaster ride through the station, the Forbidden Forest, 
 
 ## Ride in a headset
 
-Open the link in PICO Browser. The page downloads, decompresses and builds the scenery automatically. When you see **Ready to ride**, sit down, face forward and select **Start ride** or **Choose scene**. The browser may ask you to confirm immersive mode. Each eye gets its own view, so you can turn your head and lean to look around. Choose **Window** for a flat preview.
+Open the link in PICO Browser. The page downloads, decompresses and builds the scenery automatically. It also precompiles shaders for immersive mode to reduce stalls as new scenes come into view. When you see **Ready to ride**, sit down, face forward and select **Start ride** or **Choose scene**. The browser may ask you to confirm immersive mode. Each eye gets its own view, so you can turn your head and lean to look around. Choose **Window** for a flat preview.
 
-Look down slightly to reveal the console. Raise either hand to summon the wand, point its star at a button and pinch your thumb and index finger when the button glows. With a controller, point and press the trigger.
+Look down slightly to see the console. Raise either hand to summon the wand, or aim with a controller. A button lights up when you point at it. Hold steady for 0.8 seconds to fill the ring around the reticle and activate the button. Restart and exit take 1.3 seconds. Move away to cancel or to use the same button again.
 
-Aim away from the console and pinch to cycle through six spells. The console, scene names and spell descriptions follow your device language and support Chinese, English, French, Japanese, German and Spanish.
+Away from the console, hold the wand still briefly, then flick your wrist to cycle through six spells. The console, scene names and spell descriptions follow your device language and support Chinese, English, French, Japanese, German and Spanish.
 
-- Aim at the timeline to preview a time and pinch to jump there, jump to the previous or next scene, or skip 10 seconds in either direction.
+- Aim at the timeline to preview a time and hold steady to jump there. The buttons below switch scenes or skip 10 seconds in either direction.
 - Use the center button to pause or resume. Select **Speed** to pick a rate from 0.5× to 4× or use the minus and plus buttons to step through the options.
 - The bottom row also lets you restart, mute the sound or exit immersive mode. The page keeps your place when you exit.
 
@@ -36,7 +36,7 @@ WebXR requires HTTPS or localhost. With a PICO headset connected over USB debugg
 
 ### Updating assets
 
-The repository includes the built files. After editing `boarding.js`, `cockpit.js`, `wand.js`, `language.js` or `engine/`, run `node pack.mjs` to rebuild `ride.js` and `scenery.bin`. The first build downloads esbuild.
+The repository includes the built files. After editing `boarding.js`, `cockpit.js`, `wand.js`, `spells.js`, `language.js` or `engine/`, run `node pack.mjs` to rebuild `ride.js` and `scenery.bin`. The first build downloads esbuild.
 
 On PICO the compressed scenery is about 11.4 MB and the Opus soundtrack is about 10.1 MB. Browsers without Opus support use the original M4A track. Scene thumbnails load when you open the scene picker.
 

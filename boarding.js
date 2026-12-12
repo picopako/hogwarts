@@ -32,9 +32,9 @@ function status(label){
 }
 async function getRide(){
   if(three)return three;
-  const source='./engine/BL5ICTOK.js?v=9';
+  const source='./engine/BL5ICTOK.js?v=11';
   if(!window.DecompressionStream)return import(source);
-  const r=await fetch('./scenery.bin?v=9',{signal:AbortSignal.timeout(90000)});
+  const r=await fetch('./scenery.bin?v=11',{signal:AbortSignal.timeout(90000)});
   if(!r.ok)throw Error('Scenery '+r.status);
   let bytes=0;
   const meter=new TransformStream({transform(chunk,out){
@@ -345,8 +345,11 @@ function start(pos=0){
   return startWindow(pos);
 }
 
-enterXR.onclick=()=>startXR(t);
-$('windowRide').onclick=()=>startWindow(entryTime);
+enterXR.onclick=()=>xrRide?.cancel ? xrRide.cancel() : startXR(t);
+$('windowRide').onclick=async()=>{
+  if(xrRide?.cancel)await xrRide.cancel();
+  if(!xrRide)startWindow(entryTime);
+};
 
 async function startXR(pos){
   if(opening||xrRide||scrubbing)return;
@@ -355,11 +358,42 @@ async function startXR(pos){
   const ride=xrRide={session:null};
   let renderer,loader,dashboard;
   let centered=false,started=false;
+  let reminder;
+  function pendingUI(pending){
+    clearTimeout(reminder);
+    if(fromHome){
+      if(pending){
+        set('launchText',ui.cancel);
+        $('launch').setAttribute('aria-label',ui.cancel);
+      }else readEntry();
+      status(pending?ui.opening:ui.ready);
+    }else{
+      set('enterXR',pending?ui.cancel:ui.immersive);
+      if(pending)message(ui.opening);
+    }
+    if(pending)reminder=setTimeout(()=>{
+      if(fromHome)status(ui.confirm);
+      else message(ui.confirm,8000);
+    },1800);
+  }
+  // A browser permission prompt can outlive the page's start attempt.
+  // Ignore that attempt on return, and close only its own late session.
+  ride.cancel=async()=>{
+    if(xrRide!==ride||centered)return;
+    ride.cancelled=true;
+    if(ride.session)await ride.session.end().catch(()=>{});
+    restore();
+    if(wasPlaying)play();
+  };
   let oldToneMapping;
   const oldRate=rate;
   // These are the first visible poses for the flying herd, harbour and lake
   // effects. Their materials and geometry otherwise upload in the middle of a bend.
-  const warmup=pos<174 && !engine?.lakeReady ? [116,120.5,123.5,128,165.5] : [];
+  const warmup=engine.stereoReady ? [] : [
+    ...(pos<190 ? [116,120.2,120.5,123.5,128,165.5,175.3] : []),
+    ...(pos<520 ? [503.5] : []),
+  ];
+  const warmCount=warmup.length;
 
   function restore(){
     if(xrRide!==ride)return;
@@ -373,8 +407,7 @@ async function startXR(pos){
     }
     stage.hidden=false;
     document.documentElement.removeAttribute('data-immersive');
-    enterXR.disabled=false;
-    status(ui.ready);
+    pendingUI(false);
     opening=false;
     waiting();
     engine?.setXRSeat(false);
@@ -390,18 +423,19 @@ async function startXR(pos){
     if(ride.session)await ride.session.end().catch(()=>{});
     restore();
     if(wasPlaying)play();
-    message('全空间启动失败，请重试或选择窗口模式。',4500);
+    message(ui.xrError,4500);
   }
 
   try{
-    // requestSession must be called inside the original click, before loading assets.
+    // Request the session while the click still carries user activation.
     const sessionRequest=navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']});
-    enterXR.disabled=true;
-    status(ui.opening);
+    pendingUI(true);
     pause();hideSpeeds();resetHead();
     opening=true;
     prepareTrack();
-    const session=ride.session=await sessionRequest;
+    const session=await sessionRequest;
+    if(xrRide!==ride||ride.cancelled){await session.end().catch(()=>{});return}
+    ride.session=session;
     session.addEventListener('end',()=>queueMicrotask(restore),{once:true});
     session.addEventListener('visibilitychange',()=>{
       if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
@@ -409,10 +443,6 @@ async function startXR(pos){
     if(session.updateTargetFrameRate && session.supportedFrameRates?.includes(90) && session.frameRate!==90){
       session.updateTargetFrameRate(90).catch(console.warn);
     }
-    stage.hidden=true;
-    document.documentElement.setAttribute('data-immersive','');
-
-    if(xrRide!==ride)return;
     renderer=engine.renderer;
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
@@ -420,17 +450,10 @@ async function startXR(pos){
     xr.setFramebufferScaleFactor(.76);
     xr.enabled=true;
     await xr.setSession(session);
-    if(xrRide!==ride)return;
+    if(xrRide!==ride||ride.cancelled)return;
     xr.setFoveation(1);
     renderer.toneMapping=4;
     if(warmup.length)loader=loadingScreen(three);
-    session.addEventListener('selectstart',event=>{
-      if(started&&xrRide===ride&&session.visibilityState==='visible')dashboard.press(event.inputSource);
-    });
-    session.addEventListener('select',event=>{
-      if(!started||xrRide!==ride||session.visibilityState!=='visible')return;
-      dashboard.select(event.inputSource);
-    });
     const actions={
       rates, rate:chooseRate, toggle, sound,
       slower:()=>changeSpeed(-1), faster:()=>changeSpeed(1),
@@ -442,11 +465,17 @@ async function startXR(pos){
       exit:()=>session.end().catch(console.error),
     };
     function render(now,frame){
-      if(!frame||xrRide!==ride||session.visibilityState!=='visible')return;
+      if(!frame||xrRide!==ride||ride.cancelled||session.visibilityState!=='visible')return;
       const space=xr.getReferenceSpace();
       const pose=frame.getViewerPose(space);
       if(!pose){dashboard?.cancel();if(playing)pause();return}
       if(!centered){
+        // Keep the start controls reachable until the headset supplies a pose.
+        // Hide the entire page before drawing the first immersive frame.
+        ride.cancel=null;
+        pendingUI(false);
+        stage.hidden=true;
+        document.documentElement.setAttribute('data-immersive','');
         const {position,orientation:{x,y,z,w}}=pose.transform;
         const yaw=Math.atan2(2*(w*y+x*z),1-2*(x*x+y*y));
         xr.setReferenceSpace(space.getOffsetReferenceSpace(new XRRigidTransform(
@@ -454,6 +483,7 @@ async function startXR(pos){
           {x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},
         )));
         centered=true;
+        loader?.draw(renderer,94,ui.warm);
         return;
       }
       if(!started){
@@ -462,8 +492,8 @@ async function startXR(pos){
           // Draw into the real XR target so shadow, reflection and stereo variants
           // match gameplay. The loading scene clears it before the frame is submitted.
           engine.draw(warmup.shift(),0,0,1);
-          loader.draw(renderer,99-warmup.length,ui.warm);
-          if(!warmup.length)engine.lakeReady=true;
+          loader.draw(renderer,94+Math.round(5*(1-warmup.length/warmCount)),ui.warm);
+          if(!warmup.length)engine.stereoReady=true;
           return;
         }
         loader?.dispose();loader=null;
@@ -519,7 +549,7 @@ function showPanel(help){
 panel.onclose=()=>{if(resume&&mode!=='home')play();resume=false;reveal()};
 panel.onclick=e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}};
 $('close').onclick=()=>panel.close();
-$('launch').onclick=()=>start(entryTime);
+$('launch').onclick=()=>xrRide?.cancel ? xrRide.cancel() : start(entryTime);
 $('guide').onclick=()=>showPanel(true);$('homeBtn').onclick=home;
 document.querySelectorAll('.openMap').forEach(b=>b.onclick=()=>showPanel(false));
 $('sound').onclick=sound;$('toggle').onclick=toggle;$('again').onclick=()=>{go(0);play()};
@@ -555,7 +585,10 @@ touch.onpointercancel=()=>{drag=null;reveal()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!xrRide){hideSpeeds();finishScrub();if(playing)pause()}});
 window.addEventListener('resize',()=>{if(engine&&!xrRide){engine.resize();dirty=true}resizeDust()});
 window.addEventListener('keydown',e=>{
- if(xrRide)return;
+ if(xrRide){
+   if(e.key==='Escape'&&xrRide.cancel){e.preventDefault();xrRide.cancel()}
+   return;
+ }
  if(panel.open||e.metaKey||e.ctrlKey||e.altKey)return;
  const k=e.key.toLowerCase();
  if(!speedMenu.hidden){
@@ -629,6 +662,34 @@ async function board(){
       if(step.done){engine=step.value;break}
       status((lang==='zh'?step.value[1]:ui.build)+' · '+step.value[0]+'%');
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    }
+    // Prepare the same tone-mapped programs as the headset. Doing this with
+    // the desktop post-processing target would compile different shader variants.
+    if(vrSupported){
+      status(ui.shaders);
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      const {renderer,world,camera}=engine;
+      const oldTone=renderer.toneMapping;
+      try{
+        renderer.toneMapping=4;
+        await renderer.compileAsync(world,camera);
+        // Compiling a program does not upload its image data. Stage the large
+        // maps in small batches before the first frame that samples them.
+        const maps=new Set();
+        world.traverse(obj=>{
+          const map=obj.material?.map;
+          if(map&&!map.isRenderTargetTexture&&map.image?.width*map.image?.height>=256*256)maps.add(map);
+        });
+        let batch=0;
+        for(const map of maps){
+          renderer.initTexture(map);
+          batch+=map.image.width*map.image.height;
+          if(batch>=4*1024*1024){
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            batch=0;
+          }
+        }
+      }finally{renderer.toneMapping=oldTone}
     }
     // The headset can create stereo render targets only after the user starts VR.
     // Keep audio optional so an unavailable soundtrack never blocks the ride.

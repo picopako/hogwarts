@@ -1,3 +1,4 @@
+import {rideDetail,partitionSilk} from './ride-detail.js';
 import {flightLOD} from './flight-lod.js';
 import{a as Mu}from"./OPCBYYWZ.js";import{a as xu,b as Ou,c as Ku}from"./HRJTSSTT.js";import{a as Eu}from"./UEIE4R5X.js";import{a as Pr}from"./CO3D4MS2.js";import{a as mu}from"./UM7O65WP.js";import{a as vu}from"./V2YJEAUA.js";import{a as g1}from"./MEZAE6KF.js";import{a as Qu}from"./MCTGWZ5V.js";import{a as C1}from"./2D3O3EU7.js";import{a as c1}from"./FFISP5WK.js";import{a as Rg}from"./WIIMIAKC.js";import{a as Du}from"./BTZ4F2GI.js";import{d as Hu}from"./PWQVLR52.js";import{a as pu,b as Iu}from"./ETRONNMA.js";import{a as yu}from"./4B6XTMSE.js";import{a as Gu}from"./3L4SMLKI.js";import"./MJPIKZGL.js";/**
  * @license
@@ -6921,6 +6922,12 @@ function* XQ(n,A=false,e=createRenderer(n,A),immersive=false){e.userDataXR=immer
     F?.(k,J,V);
     for(const obj of pierDetails)obj.visible=!e.xr.isPresenting||k>=165;
   })}yield[62,"\u7A7F\u8D77\u6D1E\u7A74\u86DB\u7F51"],I("Forecourt",H=>(P2(H,w.detail),E8(H)),273,340,jC),I("Spider Hollow",RD,765,864,bf),yield[67,"\u70B9\u4EAE\u6751\u5E84"],I("village",dD,0,1200),yield[72,"\u6302\u597D\u957F\u5ECA\u753B\u50CF"],I("gallery",gD,305,452,WC),I("flight",iD,0,1200),yield[78,"\u5347\u8D77\u793C\u5802\u8721\u70DB"],I("vault",q8,428,527,ca),I("Floating pollen",dd,0,1200),I("Firefly glades",K2,68,957),I("atmospherics",hd,0,1200),yield[84,"\u6821\u51C6\u5929\u6587\u5854\u661F\u76D8"],I("astronomy",O8,516,655),I("lakespells",r8,0,1200),I("kraken",n8,158,199),yield[89,"\u5524\u9192\u9ED1\u6E56"],I("ship",jd,0,1200),I("maze",Zd,0,1200),I("aqueduct",Id,105,338),yield[93,"\u6253\u5F00\u79D8\u5BC6\u6E2F\u53E3"],I("Harbour",mQ,123,288),I("Covered bridge",MQ,523,729),I("Quidditch",xQ,546,747);let M=_2(s,e,r),m=0,y=62;
+let cullSilk;
+if(immersive){
+  const silk=s.getObjectByName("Cavern silk")?.children.find(obj=>obj.geometry?.attributes.filigree);
+  if(silk)cullSilk=partitionSilk(silk);
+}
+const detail=immersive?rideDetail(s):null;
 const daylight=lakeDaylight(s);
 const terrainTiles=[],flightMeshes=[],reducedRigs=new Map();
 const rigPoint=new z();
@@ -6953,6 +6960,8 @@ const xrSeat = new XA;
 const xrForward = new z;
 s.add(xrSeat);
 function setXRSeat(enabled) {
+  detail?.enable(enabled);
+  if(!enabled)cullSilk?.(null);
   if(!enabled)daylight(false);
   s.updateMatrixWorld=enabled?updateVisible:updateAll;
   s.userData.setSky(enabled,e);
@@ -6963,6 +6972,7 @@ function setXRSeat(enabled) {
   // sampling on alpha-cut leaves and tall grass for both eyes.
   for(const item of shadowReceivers)item.receiveShadow=!enabled;
   for(const item of shadowCasters)item.castShadow=!enabled;
+  pool.camera.layers.set(enabled?poolLayer:0);
   lastShadow = lastReflect = -Infinity;
   sunShadow.needsUpdate = lampShadow.needsUpdate = true;
   (enabled ? xrSeat : o).add(i);
@@ -6983,12 +6993,24 @@ let lastShadow = -Infinity;
 let lastReflect = -Infinity;
 const water = s.children.find(mesh => mesh.isWater);
 const reflect = water.onBeforeRender;
+// The underground pool has a second mirror. Keep its reflection local to
+// the chamber and share it across both eyes, including on the paused train.
+const poolLayer=7;
+const pool=s.getObjectByProperty('isReflector',true);
+const reflectPool=pool.onBeforeRender;
+pool.parent.traverse(obj=>{
+  if(obj!==pool && obj.isMesh && !obj.material.transparent)obj.layers.enable(poolLayer);
+});
+pool.onBeforeRender=function(renderer,scene,camera){
+  if(!renderer.xr.isPresenting)reflectPool.call(this,renderer,scene,camera);
+};
 const desktopWater=water.material;
 const immersiveWater=lakeMaterial(desktopWater);
 w.group.traverse(obj=>{
   if(obj.isMesh && !obj.material.transparent)obj.layers.enable(lakeLayer);
 });
 for(const light of s.children){
+  if(light.isLight)light.layers.enable(poolLayer);
   if(light.isHemisphereLight || light.isDirectionalLight)light.layers.enable(lakeLayer);
 }
 water.onBeforeRender = function(renderer, scene, camera) {
@@ -6998,15 +7020,21 @@ water.onBeforeRender = function(renderer, scene, camera) {
 // Finish the reflection before drawing either eye. Switching targets halfway
 // through the stereo pass forces tile GPUs to store and reload both buffers.
 s.onBeforeRender=function(renderer,scene,camera){
-  if (renderer.xr.enabled && renderer.xr.isPresenting && water.visible) {
+  if(!renderer.xr.enabled||!renderer.xr.isPresenting)return;
+  if(m>=765&&m<=864)cullSilk?.(camera);
+  const underground=pool.visible&&m>490&&m<518;
+  if (water.visible||underground) {
     // Stagger offscreen passes. A hard seek must refresh both immediately.
     const age=Math.abs(m-lastReflect);
-    if(age<.16 || (age<.45 && m===lastShadow))return;
+    if(age<(underground ? .075 : .16) || (age<.45 && m===lastShadow))return;
     lastReflect = m;
     // This nested pass reuses the world transforms from the main camera.
     const auto=scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate=false;
-    try{return reflect.call(water,renderer,scene,camera)}
+    try{
+      if(underground)reflectPool.call(pool,renderer,scene,camera);
+      else reflect.call(water,renderer,scene,camera);
+    }
     finally{scene.matrixWorldAutoUpdate=auto}
   }
 };
@@ -7014,6 +7042,7 @@ function drawXR() {
   // Keep the seat at track height while letting the headset control pitch and roll.
   daylight(m>=114 && m<174);
   xrSeat.position.copy(o.position);
+  detail?.update(o.position);
   for(const {mesh,full,reduced} of flightMeshes){
     if(!mesh.parent.visible)continue;
     const distanceSq=mesh.getWorldPosition(rigPoint).distanceToSquared(o.position);
@@ -7031,4 +7060,4 @@ function drawXR() {
   e.render(s, i);
 }
 function x(){if(e.xr.isPresenting)return;let H=innerWidth,G=innerHeight,R=Math.min(window.devicePixelRatio||1,Math.sqrt(218e4/(H*G)),1.65);e.setSize(Math.round(H*R),Math.round(G*R),!1),t.resize(),i.aspect=H/G,y=e5(62+Math.max(0,1.55-H/G)*22,62,87),i.fov=y,i.updateProjectionMatrix()}function O(H=0,G=0,R=0,S=1){m=H;let Y=r.at(H),T=r.frame(Y),F=r.frame(Y+1.42),k=T.speed*S,J=Math.sin(Y*7.58)*.0026+Math.sin(Y*2.93)*.0022,V=1-fC(H,9,16);o.position.copy(T.p).addScaledVector(T.u,1.42+J+.23*V).addScaledVector(T.r,Math.sin(Y*1.366)*.003),o.quaternion.copy(T.q).slerp(F.q,.47);let X=(U,oA,tA,aA)=>fC(H,U,oA)*(1-fC(H,tA,aA)),$=X(85,90,105.4,111),P=X(57.4,59.7,61.2,62.3),W=X(687,691,724,729),_=.095*X(138,151,172,180)+.044*P+.048*X(121,127,161,173)+.035*X(286,300,307,311)+.053*X(357,365,392,398)-.106*(X(446,448,450,452)+X(457,459,465,466))+.05*X(501,504,511,514)+.055*X(536,540,546,549)+.105*W+.095*X(829,836,840,842)-.051*X(909,911.4,912.5,913.7)+.065*X(1149,1154,1168,1173),eA=.1*X(138,151,172,180)-.17*X(14,22,33,40)-.145*$+.102*P+.096*X(122,130,153,178)+.05*X(538,540,546,549)+.05*X(577,580,581,584)-.19*X(835,839,839.7,841.65)-.168*X(909,911.4,912.5,913.7)-.103*X(955,958,960,963)+.136*X(1027,1031,1049,1053.5);i.rotation.set(R-.039*V+_+7e-4*Math.sin(Y*8),G+eA,-.042*T.roll,"YXZ"),h.group.position.y=-.039*V;let rA=fC(H,733,850),L=X(531,563,715,802)*.65,j=(1-fC(Math.abs(T.p.x),2,16))*(1-fC(Math.abs(T.p.z),38,48));u.visible=H<51||H>1145,f.group.visible=H<52||H>1139,w.group.visible=H>=85&&H<344||H>409&&H<460||H>=519&&H<692,f.update(H,rA),h.update(H,k,rA),w.update(H-201,rA),D(H,rA,Y),d(H,rA,Y),g(H,rA,Y),B(H,rA,Y),l(T.p,H),Q(H,rA,Y),p(H,rA,Y),E(H,rA,Y);for(let U of a)U(H,rA,Y);return c(Y,H,rA),v(H,rA,Y),C(H,rA,L,j,o),M(H,Y,rA,T),(e.xr.isPresenting ? drawXR() : t.draw(s,i,H,k,rA)),k}yield[97,"\u5217\u8F66\u5373\u5C06\u51FA\u53D1"],x();let K=$2(e,s,i,t);return{resize:x,draw:O,route:r,camera:i,world:s,renderer:e,rig:o,xrSeat,setXRSeat,prepare:K,get time(){return m}}}function tb(n,A=!1){let e=XQ(n,A),t=e.next();for(;!t.done;)t=e.next();return t.value}async function nb(n,A,e){let t=XQ(n);for(;;){let s=t.next();if(s.done)return s.value;if(A(...s.value),await new Promise(o=>requestAnimationFrame(()=>setTimeout(o,0))),!e())return t.return(),null}}export{tb as createWorld,nb as loadWorld};
-export {ZA as BufferGeometry, ge as BufferAttribute, XA as Group, z as Vector3, DA as Color, VA as AdditiveBlending};
+export {Ot as LinearFilter, ZA as BufferGeometry, ge as BufferAttribute, XA as Group, z as Vector3, DA as Color, VA as AdditiveBlending};

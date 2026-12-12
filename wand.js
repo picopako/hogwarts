@@ -1,4 +1,5 @@
 import {ui} from './language.js';
+import {spellEffects} from './spells.js';
 
 const tau=2*Math.PI;
 const spells=[
@@ -40,85 +41,114 @@ function joint(frame,space,hand,name){
   const j=hand?.get?.(name);
   return j&&frame.getJointPose?.(j,space)?.transform.position;
 }
-export function wand(three,seat,surface,panel){
+export function wand(three,seat,surface){
   const rod=carve(three);
   rod.name='Wand';
-  const axis=new three.Vector3(0,0,1),direction=new three.Vector3(),origin=new three.Vector3();
-  const shaft=new three.Vector3(),end=new three.Vector3();
-  const burst=new three.BufferGeometry(),count=84;
-  const xyz=new three.BufferAttribute(new Float32Array(count*12),3);
-  burst.setAttribute('position',xyz);
-  const indices=[];
-  for(let i=0;i<count*4;i+=4)indices.push(i,i+1,i+2,i,i+2,i+3);
-  burst.setIndex(indices);
-  const uv=new Float32Array(count*8);
-  for(let i=0;i<count;i++)uv.set([0,.5,.5,1,1,.5,.5,0],i*8);
-  burst.setAttribute('uv',new three.BufferAttribute(uv,2));
-  const star=document.createElement('canvas');star.width=star.height=64;
-  const brush=star.getContext('2d');
-  const glow=brush.createRadialGradient(32,32,0,32,32,24);
-  glow.addColorStop(0,'#fff');glow.addColorStop(.24,'#ffffffdf');glow.addColorStop(1,'#fff0');
-  brush.fillStyle=glow;brush.fillRect(0,0,64,64);
-  const particle=new three.CanvasTexture(star);
-  const sparks=new three.Mesh(burst,new three.MeshBasicMaterial({
-    map:particle,side:2,depthWrite:false,depthTest:false,transparent:true,blending:three.AdditiveBlending,toneMapped:false,
-  }));
-  sparks.frustumCulled=false;
-  const badge=surface(three,seat,.41,768,144);
-  const light=surface(three,seat,.056,128,128);
+  const vec=()=>new three.Vector3();
+  const axis=new three.Vector3(0,0,1),direction=vec(),desired=vec();
+  const web=vec(),heel=vec(),side=vec(),normal=vec(),tip=vec(),lastTip=vec(),lastDir=vec();
+  const fx=spellEffects(three,seat);
+  const badge=surface(three,seat,.42,768,144);
+  const light=surface(three,seat,.055,128,128);
   const c=light.ctx,halo=c.createRadialGradient(64,64,0,64,64,62);
   for(const [f,color] of [[0,'#fff'],[.13,'#fffbd1'],[.25,'#84fcffdb'],[.52,'#27adec60'],[1,'#2c85ef00']])halo.addColorStop(f,color);
   c.fillStyle=halo;c.fillRect(0,0,128,128);light.texture.needsUpdate=true;
-  seat.add(rod,sparks);
-  for(const [i,obj] of [rod,light.mesh,sparks,badge.mesh].entries()){
+  seat.add(rod);
+  for(const [i,obj] of [rod,light.mesh,badge.mesh].entries()){
     obj.renderOrder=20006+i;obj.layers.set(1);obj.visible=false;
   }
-  let source,tracked=false,spell=-1,castAt=-Infinity,travel=0,onPanel=false;
-  function track(frame,space,pose){
-    let best=-Infinity,handPose;
+  let source,spell=-1,castAt=-Infinity,lastFrame=-Infinity,blockedUntil=0,armed=false;
+  let speed=0,spin=0;
+  const ray={source:null,origin:rod.position,direction};
+  function reset(){
+    source=ray.source=null;
+    rod.visible=light.mesh.visible=false;
+    armed=false;speed=spin=0;
+  }
+  function track(frame,space,pose,now){
+    let best=-Infinity,selected,base,wrist,pinky,thumb,aim;
     for(const input of frame.session.inputSources){
-      if(input.targetRayMode!=='tracked-pointer'||!input.targetRaySpace)continue;
-      const ray=frame.getPose(input.targetRaySpace,space)?.transform;
-      if(!ray)continue;
+      if(input.targetRayMode!=='tracked-pointer')continue;
       const hand=input.hand;
-      const grip=joint(frame,space,hand,'index-finger-phalanx-proximal')||
-        joint(frame,space,hand,'wrist')||(input.gripSpace&&frame.getPose(input.gripSpace,space)?.transform.position)||ray.position;
+      const knuckle=joint(frame,space,hand,'index-finger-phalanx-proximal');
+      const palm=joint(frame,space,hand,'wrist');
+      const pointer=input.targetRaySpace&&frame.getPose(input.targetRaySpace,space)?.transform;
+      const grip=knuckle||palm||(input.gripSpace&&frame.getPose(input.gripSpace,space)?.transform.position)||pointer?.position;
+      if(!grip||(!pointer&&!(palm&&knuckle)))continue;
       const height=grip.y-pose.transform.position.y;
       if(height<(input===source?-.56:-.48))continue;
-      const rank=height+(input===source ? .07 : 0);
-      if(rank>best){best=rank;handPose={input,ray,grip}}
+      const rank=height+(input===source ? .08 : 0);
+      if(rank>best){
+        best=rank;selected=input;base=grip;wrist=palm;aim=pointer;
+        pinky=joint(frame,space,hand,'pinky-finger-phalanx-proximal');
+        thumb=joint(frame,space,hand,'thumb-phalanx-proximal');
+      }
     }
-    tracked=!!handPose;
-    rod.visible=light.mesh.visible=tracked;
-    if(!tracked){source=null;return}
-    source=handPose.input;
-    const {ray,grip}=handPose;
-    const m=ray.matrix;
-    direction.set(-m[8],-m[9],-m[10]).normalize();
-    rod.position.copy(grip);
+    if(!selected){reset();return}
+    // The shaft passes through the heel of the palm and the thumb-index web.
+    // Avoid fingertips: opening the hand should not redirect the wand.
+    web.copy(base);
+    if(wrist&&web.distanceToSquared(wrist)>.0009){
+      if(thumb)web.lerp(thumb,.24);
+      heel.copy(wrist);
+      if(pinky)heel.lerp(pinky,.32);
+      desired.subVectors(web,heel).normalize();
+      if(pinky){
+        side.subVectors(base,pinky);
+        normal.crossVectors(desired,side).normalize();
+        web.addScaledVector(normal,selected.handedness==='left' ? .012 : -.012);
+      }
+      web.addScaledVector(desired,-.014);
+    }else if(aim){
+      const m=aim.matrix;
+      desired.set(-m[8],-m[9],-m[10]).normalize();
+    }else{reset();return}
+    const dt=(now-lastFrame)*.001;
+    if(source!==selected||dt<=0||dt>.10||rod.position.distanceToSquared(web)>.04){
+      reset();
+      rod.position.copy(web);direction.copy(desired);blockedUntil=now+260;
+    }else{
+      // Time-based smoothing stays responsive at both half and full refresh rate.
+      const weight=1-Math.exp(-dt/.023);
+      rod.position.lerp(web,weight);
+      direction.lerp(desired,weight).normalize();
+    }
+    lastFrame=now;
+    source=ray.source=selected;
+    rod.visible=light.mesh.visible=true;
     rod.quaternion.setFromUnitVectors(axis,direction);
-    rod.scale.z=1;light.mesh.scale.setScalar(1);
-    light.mesh.position.copy(grip).addScaledVector(direction,.237);
+    rod.scale.z=1;
+    tip.copy(rod.position).addScaledVector(direction,.237);
+    light.mesh.position.copy(tip);
     light.mesh.quaternion.copy(pose.transform.orientation);
-    const thumb=joint(frame,space,source.hand,'thumb-tip');
-    const index=joint(frame,space,source.hand,'index-finger-tip');
-    const gap=thumb&&index?Math.hypot(index.x-thumb.x,index.y-thumb.y,index.z-thumb.z):undefined;
-    return {source,origin:rod.position,direction,gap};
+    if(now<blockedUntil){
+      speed=spin=0;
+    }else{
+      const weight=1-Math.exp(-dt/.042);
+      speed+=(tip.distanceTo(lastTip)/dt-speed)*weight;
+      spin+=(direction.angleTo(lastDir)/dt-spin)*weight;
+    }
+    lastTip.copy(tip);lastDir.copy(direction);
+    return ray;
   }
-  function limit(distance){
-    light.mesh.scale.setScalar(.36);
-    rod.scale.z=Math.min(1,distance/.30);
-    light.mesh.position.copy(rod.position).addScaledVector(direction,.237*rod.scale.z);
-  }
-  function cast(point){
-    if(!tracked)return;
+  function interact(point,now){
+    if(!source)return;
+    if(point){
+      // Keep the sole aiming mark on the plane, not halfway down the shaft.
+      light.mesh.visible=false;
+      rod.scale.z=Math.min(1,point.distance/.31);
+      blockedUntil=now+260;armed=false;
+      return;
+    }
+    if(now<blockedUntil)return;
+    if(speed<.65&&spin<2.1)armed=true;
+    if(!armed||speed<1.25||spin<3.5)return;
+    armed=false;
+    blockedUntil=now+680;
     spell=(spell+1)%spells.length;
-    castAt=performance.now();onPanel=!!point;
+    castAt=now;
     const [name,meaning,color]=spells[spell];
-    sparks.material.color.setHex(color);
-    sparks.quaternion.copy(rod.quaternion);
-    origin.copy(light.mesh.position);shaft.copy(direction);
-    travel=point?Math.max(.002,point.distance-.237*rod.scale.z):1.55;
+    fx.cast(spell,color,tip,direction);
     const ctx=badge.ctx;
     ctx.clearRect(0,0,768,144);
     const wash=ctx.createLinearGradient(0,0,768,0);
@@ -129,57 +159,19 @@ export function wand(three,seat,surface,panel){
     ctx.font='bold 38px sans-serif';ctx.fillStyle='#fff7e3';ctx.fillText(meaning,384,119,680);
     badge.texture.needsUpdate=true;
   }
-  function animate(pose){
-    const age=(performance.now()-castAt)*.001;
-    const life=onPanel ? .62 : 1.34;
-    sparks.visible=age<life;
+  function animate(pose,now){
+    const age=(now-castAt)*.001;
     badge.mesh.visible=age<1.55;
     if(badge.mesh.visible){
-      if(onPanel){
-        badge.mesh.visible=panel.visible;
-        badge.mesh.quaternion.copy(panel.quaternion);
-        badge.mesh.position.set(0,.205,0).applyQuaternion(panel.quaternion).add(panel.position);
-      }else{
-        badge.mesh.quaternion.copy(pose.transform.orientation);
-        badge.mesh.position.set(0,.15,-.92).applyQuaternion(badge.mesh.quaternion).add(pose.transform.position);
-      }
+      badge.mesh.quaternion.copy(pose.transform.orientation);
+      badge.mesh.position.set(0,.22,-.92).applyQuaternion(badge.mesh.quaternion).add(pose.transform.position);
       badge.mesh.material.opacity=Math.min(1,(1.55-age)*3);
     }
-    if(!sparks.visible)return;
-    const t=age/life;
-    const reach=travel*Math.min(1,t*(onPanel?4:1.65));
-    end.copy(origin).addScaledVector(shaft,reach);
-    sparks.position.copy(end);
-    sparks.material.opacity=Math.min(1,(1-t)*2.3);
-    const size=(onPanel ? .044 : .31)*Math.min(1,.05+2*t);
-    for(let i=0;i<count;i++){
-      const p=i/count,a=i*2.39996,seed=(i*37%83)/83;
-      let x,y,z,r=size*(.016+.034*seed);
-      if(i<18){x=y=0;z=-reach*i/18;r*=1.3*(1-i/19)}
-      else if(spell===0){ // Luminous spiral
-        x=size*p*Math.cos(a+6*t);y=size*p*Math.sin(a+6*t);z=size*(seed-.5);
-      }else if(spell===1){ // Concentric shields
-        const theta=tau*i/22+t,ring=size*(.6+.2*(i%3));
-        x=ring*Math.cos(theta);y=ring*Math.sin(theta);z=size*(1-ring/size);
-      }else if(spell===2){ // Pairs of rising wings
-        const f=(i%11-5)/5,b=Math.floor(i/11);
-        x=size*(Math.sin(b*4)+f*.34);y=size*(Math.cos(b*5)+Math.abs(f)*.3*Math.sin(23*t+b)+t);z=size*b*.13;
-      }else if(spell===3){ // Embers and buoyant tongues of fire
-        x=size*Math.cos(a+4*t)*(.5-seed*.34);y=size*(seed*1.8-.54+t);z=size*Math.sin(a)*.44;r*=1.65;
-      }else if(spell===4){ // Six ice rays
-        const angle=(i%6)*tau/6+t;
-        x=size*p*Math.cos(angle);y=size*p*Math.sin(angle);z=size*.15*Math.cos(a);
-      }else{ // Expanding constellation
-        x=size*1.7*t*Math.cos(a);y=size*(1.7*t*Math.sin(a)-t*t);z=size*(seed-.5)*2*t;
-      }
-      r*=1.8;
-      const j=i*4;
-      xyz.setXYZ(j,x-r,y,z);xyz.setXYZ(j+1,x,y+r*1.65,z);xyz.setXYZ(j+2,x+r,y,z);xyz.setXYZ(j+3,x,y-r*1.65,z);
-    }
-    xyz.needsUpdate=true;
+    light.mesh.scale.setScalar(1+2.3*Math.max(0,1-4*age));
+    fx.draw(age);
   }
-  return {track,limit,cast,animate,dispose(){
-    particle.dispose();light.dispose();badge.dispose();
-    for(const obj of [rod,sparks]){seat.remove(obj);obj.geometry.dispose();obj.material.dispose()}
+  return {track,interact,animate,reset,dispose(){
+    fx.dispose();light.dispose();badge.dispose();
+    seat.remove(rod);rod.geometry.dispose();rod.material.dispose();
   }};
 }
