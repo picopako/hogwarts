@@ -1,155 +1,261 @@
-// A single dynamic mesh batches the beam, ribbons, glyphs and sparks.
-// Its local Z axis follows the shaft at release. Both eyes see the same volume.
+// One transparent draw per eye. Local +Z is the direction at the end of the stroke.
+// The center of the UV disc is also used for solid, faceted surfaces.
 export function spellEffects(three,seat){
-  const capacity=720,geometry=new three.BufferGeometry();
-  const position=new three.BufferAttribute(new Float32Array(capacity*12),3);
-  const tint=new three.BufferAttribute(new Float32Array(capacity*12),3);
-  const uv=new Float32Array(capacity*8),indices=[];
-  for(let i=0;i<capacity;i++){
-    const j=4*i;
-    indices.push(j,j+1,j+2,j,j+2,j+3);
-    uv.set([0,0,1,0,1,1,0,1],i*8);
+  const geometry=new three.BufferGeometry();
+  function attribute(name,n){
+    const a=new three.BufferAttribute(new Float32Array(4608*n),n).setUsage(35048);
+    geometry.setAttribute(name,a);
+    return a;
   }
-  geometry.setAttribute('position',position);
-  geometry.setAttribute('color',tint);
-  geometry.setAttribute('uv',new three.BufferAttribute(uv,2));
-  geometry.setIndex(indices);
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,0,64,64,64);
-  for(const [f,a] of [[0,1],[.11,.94],[.24,.55],[.5,.19],[.76,.053],[1,0]])gradient.addColorStop(f,'rgba(255,255,255,'+a+')');
-  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
-  const map=new three.CanvasTexture(canvas);
-  const material=new three.MeshBasicMaterial({map,vertexColors:true,side:2,transparent:true,depthWrite:false,depthTest:false,toneMapped:false});
-  // A coloured base keeps silhouettes legible against bright snow and daylight.
-  const base=new three.Mesh(geometry,material);
-  const glow=new three.Mesh(geometry,material.clone());
-  glow.material.blending=three.AdditiveBlending;
-  for(const obj of [base,glow]){
-    obj.frustumCulled=false;obj.layers.set(1);
-    obj.renderOrder=obj===base?20010:20011;obj.visible=false;
-    seat.add(obj);
-  }
-  const tau=Math.PI*2,{sin,cos}=Math;
-  const color=new three.Color(),core=new three.Color(),white=new three.Color(0xfffcde);
+  const xyz=attribute('position',3),rgba=attribute('tint',4),edge=attribute('uv',2);
+  const material=new three.ShaderMaterial({
+    transparent:true,side:2,forceSinglePass:true,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      attribute vec4 tint;
+      varying vec4 ink;
+      varying vec2 offset;
+      void main(){
+        ink=tint;
+        offset=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec4 ink;
+      varying vec2 offset;
+      void main(){
+        float d=dot(offset,offset);
+        float glow=max(0.,1.-d);
+        float thread=1.-smoothstep(.0,.027,d);
+        gl_FragColor=vec4(ink.rgb, ink.a*(.32*glow*glow+.68*thread));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh=new three.Mesh(geometry,material);
+  mesh.name='Spell trail';
+  mesh.frustumCulled=false;
+  mesh.layers.set(1);
+  mesh.renderOrder=19990;
+  mesh.visible=false;
+  seat.add(mesh);
+  const {sin,cos,PI}=Math,tau=PI*2;
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const white=new three.Color(0xfffcec),silver=new three.Color(0xc6faff);
+  const ember=new three.Color(0xc32e13),gold=new three.Color(0xffbc42);
+  const color=new three.Color(),core=new three.Color();
+  const random=new Float32Array(64);
+  const ribs=new Float32Array(21*10*3);
   const rotation=new three.Group();
-  let kind=0,used=0;
+  let kind,range,phase,curl,lift,used;
   function cast(index,hex,origin,axis){
     kind=index;
-    color.setHex(hex);core.copy(color).lerp(white,.58);
+    for(let i=0;i<random.length;i++)random[i]=Math.random();
+    phase=tau*random[0];curl=random[1]<.5?-1:1;
+    range=(index===1?7:12)*(1+.34*random[2]);
+    lift=Math.max(0,-axis.y)*range*.86;
+    color.setHex(hex);core.copy(color).lerp(white,.48);
     rotation.lookAt(axis);
-    for(const obj of [base,glow]){
-      obj.position.copy(origin);obj.quaternion.copy(rotation.quaternion);
-    }
+    mesh.position.copy(origin);mesh.quaternion.copy(rotation.quaternion);
   }
-  function spark(x,y,z,w,h=w,angle=0,c=color){
-    const a=cos(angle),b=sin(angle),u=w*a,v=w*b,r=-h*b,s=h*a;
-    const j=used++*4;
-    position.setXYZ(j,x-u-r,y-v-s,z);position.setXYZ(j+1,x+u-r,y+v-s,z);
-    position.setXYZ(j+2,x+u+r,y+v+s,z);position.setXYZ(j+3,x-u+r,y-v+s,z);
-    for(let i=j;i<j+4;i++)tint.setXYZ(i,c.r,c.g,c.b);
+  function vertex(x,y,z,c,a,u=0,v=0){
+    // A slightly rising arc keeps a downward finish from diving under the car.
+    xyz.setXYZ(used,x,y+lift*z/range*clamp(z/3.5),z);
+    rgba.setXYZW(used,c.r,c.g,c.b,a);
+    edge.setXY(used++,u,v);
   }
-  function star(x,y,z,r,a){
-    spark(x,y,z,r,r);
-    spark(x,y,z,r*1.85,r*.17,a,core);
-    spark(x,y,z,r*.13,r*1.4,a,white);
+  function halo(x,y,z,r,c,a){
+    vertex(x-r,y-r,z,c,a,-1,-1);vertex(x+r,y-r,z,c,a,1,-1);vertex(x+r,y+r,z,c,a,1,1);
+    vertex(x-r,y-r,z,c,a,-1,-1);vertex(x+r,y+r,z,c,a,1,1);vertex(x-r,y+r,z,c,a,-1,1);
   }
-  function ring(r,z,start,segments,weight){
-    for(let i=0;i<segments;i++){
-      const a=i*tau/segments+start;
-      spark(r*cos(a),r*sin(a),z,.066*weight,4.3*r/segments,a,i%8?color:core);
-    }
+  let px,py,pz,pw,pa;
+  function move(x,y,z,w,a){px=x;py=y;pz=z;pw=w;pa=a}
+  function line(x,y,z,w,c,a){
+    const dx=x-px,dy=y-py,k=1/Math.max(.00001,Math.sqrt(dx*dx+dy*dy));
+    const nx=dy*k,ny=-dx*k;
+    vertex(px-nx*pw,py-ny*pw,pz,c,pa,-1);vertex(px+nx*pw,py+ny*pw,pz,c,pa,1);
+    vertex(x+nx*w,y+ny*w,z,c,a,1);vertex(px-nx*pw,py-ny*pw,pz,c,pa,-1);
+    vertex(x+nx*w,y+ny*w,z,c,a,1);vertex(x-nx*w,y-ny*w,z,c,a,-1);
+    move(x,y,z,w,a);
   }
+  function flank(i){
+    const j=i*3;
+    vertex(ribs[j],ribs[j+1],ribs[j+2],i%10>5?silver:color,bodyOpacity);
+  }
+  let bodyOpacity;
   function draw(age){
-    const life=1.8,t=age/life;
-    base.visible=glow.visible=t>=0&&t<1;
-    if(!base.visible)return;
+    mesh.visible=age>=0&&age<2.65;
+    if(!mesh.visible)return;
     used=0;
-    const fade=Math.min(1,4*(1-t));
-    glow.material.opacity=fade;
-    material.opacity=.79*fade;
-    const travel=Math.min(1,age/.43),z=2.9*(1-(1-travel)**2);
-    const open=Math.min(1,Math.max(0,(age-.11)/.63));
-    const r=1.22*(1-(1-open)**3);
-    // Taper the helix away from the eyes and retract it after the impact.
-    if(age<.66){
-      const tail=Math.max(0,(age-.29)/.37);
-      for(let i=0;i<72;i++){
-        const f=tail+(1-tail)*i/72,a=f*18-age*24;
-        const w=.065*f*sin(f*3.14);
-        spark(w*cos(a),w*sin(a),f*z,.015+.06*f,.015+.06*f,0,i%4?color:core);
+    const fade=clamp((2.65-age)/.74),travel=clamp(age/.59);
+    const z=range*travel*(1.62-.62*travel);
+    const open=1-(1-clamp((age-.32)/.76))**3;
+    const size=open*range*.32;
+    const time=age*2.9+phase;
+    // The wake follows a single twisting trajectory from the tip, then recedes.
+    if(age<1.14){
+      const tail=clamp((age-.28)/.86);
+      for(let k=0;k<3;k++){
+        move(0,0,z*tail,.003,0);
+        for(let i=1;i<=32;i++){
+          const u=i/32,f=tail+(1-tail)*u;
+          const a=time+f*(7+random[3]*5)*curl+k*2.09;
+          const d=(.045+.36*f)*sin(PI*u)*(k?.94:.36);
+          line(d*cos(a),d*sin(a)+.24*sin(PI*u),f*z,(.014+.14*f)*(k?.45:1),k?color:white,(1-tail)*.94);
+        }
       }
+      halo(0,0,z,.055+travel*.89,color,1-tail);
+      halo(0,0,z,.02+travel*.39,white,1-tail);
     }
-    star(0,0,z,(.04+.45*travel)*(1-.81*open),age*.45);
-    if(r>0){
-      if(kind===0){ // Lumos: luminous double helix and flaring golden sun.
-        spark(0,0,z,1.28*r,1.28*r);
-        star(0,0,z,.64*r,age*.3);
-        for(let i=0;i<166;i++){
-          const f=i/165,a=f*13+age*4;
-          const d=r*(.32+.67*f);
-          for(const k of [-1,1])spark(k*d*cos(a),k*d*sin(a),z+.64*cos(2*a),.097,.045,a+1.57,i%9?color:core);
-        }
-      }else if(kind===1){ // Protego: domed glyph shield with rotating spokes.
-        for(const h of [.51,.81,1])ring(r*h,z+.57*(1-h*h),age*h,112,1.3);
-        for(let i=0;i<32;i++){
-          const a=i*tau/32+age*.36;
-          spark(.904*r*cos(a),.904*r*sin(a),z+.1,.125,.032,a+.2*sin(5*a),core);
-        }
-        for(let i=0;i<108;i++){
-          const a=i*tau/108-age*.33,h=.34+.24*cos(6*a);
-          spark(r*h*cos(a),r*h*sin(a),z+.53*(1-h*h),.073);
-        }
-      }else if(kind===2){ // Avis: curved pairs of wing trails with independent wing beats.
-        for(let i=0;i<11;i++){
-          const a=i*2.4+age*.55,f=(i+3)/14,x=r*f*cos(a),y=r*f*sin(a)+.46*t;
-          const depth=z+.86*sin(a)+t;
-          star(x,y,depth,.071,a);
-          for(let j=1;j<=16;j++){
-            const u=j/16,flap=sin(age*11+i*3-u*1.3);
-            for(const side of [-1,1])spark(x+side*u*.32,y+u*(.11+.24*flap),depth-.23*u,.065*(1.2-.64*u),.045,0,j<6?white:color);
+    if(size>0){
+      if(kind===0){
+        // A floating lantern trails long filaments of warm light.
+        const x=sin(time*.56)*size*.38,y=size*(.24+.2*cos(time*.78));
+        halo(x,y,z,size*1.68,color,fade*.47);
+        for(let k=0;k<9;k++){
+          const a=phase+k*2.4;
+          move(x,y,z,.06,1);
+          for(let j=1;j<=30;j++){
+            const u=j/30,q=a+u*3.7*curl+time*.43,r=u*size*(.53+.72*random[k+4]);
+            line(x+r*cos(q),y+r*sin(q)*.61-u*u*size*.64,z-r*(.68+.4*sin(a)),
+              .034+.19*(1-u),k%3?color:core,fade*(1-u));
           }
         }
-      }else if(kind===3){ // Incendio: fountain of embers with rising curls.
-        for(let i=0;i<296;i++){
-          const u=(i*.618+age*.74)%1,a=i*2.4+u*6.1+age;
-          const d=r*(.16+.7*u)*(.8+.2*sin(i));
-          spark(d*cos(a),r*(u*1.83-.76),z+d*sin(a),.085*(1.25-u),.25*(1.3-u),.41*sin(a),u<.31?core:color);
+        halo(x,y,z,size*.95,color,fade*.82);
+        halo(x,y,z,size*.38,core,fade);
+        halo(x,y,z,size*.15,white,fade);
+        move(x-size*.88,y,z,.001,0);
+        line(x,y,z,.066,white,fade);
+        line(x+size*.88,y,z,.001,white,0);
+      }else if(kind===1){
+        // Ripples bend across a glass dome, tracing a moving crest.
+        for(let k=0;k<7;k++){
+          const u=(k/7+age*.45)%1;
+          const r=size*1.46*u,depth=z+size*(1-u*u)*.7;
+          for(let j=0;j<=48;j++){
+            const a=j*tau/48+phase;
+            const wave=sin(a*5-time+u*5);
+            const x=r*cos(a),y=r*sin(a),d=depth+.1*wave;
+            const w=.07+.27*u;
+            const opacity=fade*4*u*(1-u)*(.54+.35*wave);
+            if(j)line(x,y,d,w,k%3?color:silver,opacity);
+            else move(x,y,d,w,opacity);
+          }
         }
-        ring(.74*r,z,age,88,1);
-      }else if(kind===4){ // Glacius: branching frost with six-fold symmetry.
-        for(let i=0;i<6;i++){
-          const a=tau*i/6+age*.28;
-          for(let j=0;j<28;j++){
-            const f=j/28;
-            spark(f*r*cos(a),f*r*sin(a),z+f*.21,.09,.032,a,core);
-            if(j<12)for(const side of [-1,1])for(const start of [.38,.64]){
-              const b=a+side*.98;
-              spark(r*(start*cos(a)+f*.61*cos(b)),r*(start*sin(a)+f*.61*sin(b)),z+start*.2,.063,.028,b);
+        for(let j=0;j<=72;j++){
+          const a=tau*j/72,crest=.5+.5*cos(a*3+time);
+          const x=cos(a)*size*1.35,y=sin(a)*size*1.35;
+          if(j)line(x,y,z,.08+.21*crest,silver,(.42+.58*crest)*fade);
+          else move(x,y,z,.22,fade);
+        }
+        halo(0,0,z,size*1.58,color,.67*fade);
+      }else if(kind===2){
+        // Independent wingbeats, folded wings and forked tails.
+        for(let i=0;i<13;i++){
+          const f=(i-6)/6,beat=age*(9+5*random[i])+i*2.4;
+          const x=size*(1.18*f+.14*sin(time+i)),y=size*(.45-1.14*f*f+.44*random[i+16]+.11*age);
+          const d=z+size*(random[i+30]-.65+age*.33),w=size*(.12+.085*random[i+5]);
+          halo(x,y,d,w*.96,gold,.55*fade);
+          for(let side=-1;side<=1;side+=2){
+            const elbow=x+side*w*.51,up=y+w*(.34+.38*sin(beat));
+            vertex(x,y,d,white,fade);vertex(elbow,up,d+.22*w,core,fade);
+            vertex(x+side*w,y+w*sin(beat-.63),d-.28*w,gold,fade);
+            vertex(x,y,d,white,fade);vertex(elbow,up,d+.22*w,core,fade);
+            vertex(x+side*.15*w,y-.36*w,d-.42*w,gold,fade);
+          }
+          move(x,y,d,.05,.78*fade);
+          for(let j=1;j<=8;j++){
+            const u=j/8;
+            line(x-u*f*w,y-u*u*w,d-u*size*.67,.05*(1-u),core,fade*(1-u));
+          }
+        }
+      }else if(kind===3){
+        // A twisting column with a heavy red mantle and hot, curling tongues.
+        for(let k=0;k<14;k++){
+          const offset=random[k+5]*tau,h=.7+.78*random[k+20];
+          move(0,-.62*size,z,.14,fade);
+          for(let j=1;j<=26;j++){
+            const u=j/26,q=offset+u*4*curl-time*1.8,r=size*(.1+.38*sin(PI*u));
+            const x=sin(u*5+time)*size*u*.38+r*cos(q);
+            const y=size*(u*1.65*h-.62),d=z+r*sin(q)-u*size*.46;
+            line(x,y,d,size*(.04+.26*(1-u)),k%4===0?ember:u<.36?gold:color,fade*(1-u*u));
+          }
+        }
+      }else if(kind===4){
+        // Jagged ice spires grow along the path in depth, each with three facets.
+        for(let i=0;i<29;i++){
+          const u=i/28,x=size*(u-.5)*2.4,y=-size*(.35+.6*random[i]);
+          const d=z+size*(random[i+29]-.5)*1.4,h=size*(.3+random[i+7]*1.28)*clamp(age*3-u);
+          const w=.16*h,tx=x+h*(u-.5+random[i+2]*.28);
+          for(let j=-1;j<2;j++){
+            vertex(x+j*w,y,d,color,.32*fade);
+            vertex(x+(j+1)*w,y,d-.16*h,silver,.63*fade);
+            vertex(tx,y+h,d+.17*h,j===0?white:color,.92*fade);
+          }
+          move(x,y,d,.055,.72*fade);
+          line(tx,y+h,d+.17*h,.012,white,fade);
+        }
+      }else{
+        // A silver whale swims out of the wand, banking through a luminous wake.
+        const x=size*curl*(.94-age*.61),y=size*(.19+.23*sin(time)),d=z+size*(age-.92);
+        const span=size*curl,beat=sin(time*1.5);
+        bodyOpacity=fade*.35;
+        // Sweep tapered elliptical sections down a flexing spine.
+        for(let j=0;j<=20;j++){
+          const u=j/20,head=Math.sqrt(1-(1-Math.min(1,4*u))**2);
+          const r=size*(.036+.36*head*(1-u**1.45)**1.7);
+          const sway=size*u*u*.31*sin(time*1.5-u*3);
+          for(let k=0;k<10;k++){
+            const a=tau*k/10,i=(j*10+k)*3;
+            ribs[i]=x+span*(u*2-1);
+            ribs[i+1]=y+sway+r*sin(a);
+            ribs[i+2]=d+r*cos(a);
+          }
+        }
+        for(let k=0;k<10;k++){
+          for(let j=0;j<20;j++){
+            const b=j*10+k,c=j*10+(k+1)%10;
+            flank(b);flank(b+10);flank(c);
+            flank(b+10);flank(c+10);flank(c);
+          }
+        }
+        for(let k=0;k<10;k++){
+          for(let j=0;j<=20;j++){
+            const i=(j*10+k)*3;
+            if(j)line(ribs[i],ribs[i+1],ribs[i+2],.09,silver,fade*.74);
+            else move(ribs[i],ribs[i+1],ribs[i+2],.04,fade*.34);
+          }
+        }
+        const tail=y+size*.31*sin(time*1.5-3);
+        for(let side=-1;side<=1;side+=2){
+          for(let j=0;j<9;j++){
+            const u=j/9,v=(j+1)/9;
+            const fin=y+side*size*(.33+u*.48)+size*.15*beat;
+            vertex(x-span*.48,y,d,white,fade*.68);
+            vertex(x+span*(.49*u*u-.14),fin,d+side*size*u*.38,color,fade*(1-u));
+            vertex(x+span*(.49*v*v-.14),fin+side*size*.055,d+side*size*v*.38,silver,fade*(1-v));
+            vertex(x+span*.92,tail,d,white,fade*.57);
+            vertex(x+span*(1.17+.19*u*u),tail+side*size*(.025+u*.49),d+.24*size*u,silver,fade*.62);
+            vertex(x+span*(1.17+.19*v*v),tail+side*size*(.025+v*.49),d+.24*size*v,color,fade*.56);
+          }
+          for(let k=0;k<3;k++){
+            move(x+span,tail,d,.11,fade);
+            for(let i=1;i<=16;i++){
+              const u=i/16;
+              line(x+span*(1+u*1.6),tail+.34*size*u*sin(time+u*5+side*k),d-u*size,.18,silver,(1-u)*fade*.64);
             }
           }
-          star(r*cos(a),r*sin(a),z+.2,.10,a);
         }
-      }else{ // Stellaris: a spherical burst with long comet tails.
-        for(let i=0;i<54;i++){
-          const a=i*2.4,h=2*(i+.5)/54-1,d=Math.sqrt(1-h*h);
-          for(let j=0;j<6;j++){
-            const f=r*(.74+t*.69-j*.064);
-            const x=d*f*cos(a),y=f*h-.58*t*t,depth=z+d*f*sin(a);
-            if(!j)star(x,y,depth,.102,a);
-            else spark(x,y,depth,.09-j*.010,.043,a);
-          }
-        }
-      }
-      for(let i=0;i<42;i++){
-        const a=i*2.4+t*(i%3),d=r*(.35+(i*37%43)/35);
-        star(d*cos(a),d*sin(a)-.22*t*t,z+.48*cos(i*17),.032+.028*sin(i+age*6),a);
+        halo(x-span*.71,y-.027*size,d-.26*size,size*.14,white,fade);
       }
     }
-    geometry.setDrawRange(0,used*6);
-    position.needsUpdate=tint.needsUpdate=true;
+    geometry.setDrawRange(0,used);
+    for(const attr of [xyz,rgba,edge]){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,used*attr.itemSize);
+      attr.needsUpdate=true;
+    }
   }
   return {cast,draw,dispose(){
-    seat.remove(base,glow);
-    geometry.dispose();material.dispose();glow.material.dispose();map.dispose();
+    seat.remove(mesh);
+    geometry.dispose();material.dispose();
   }};
 }

@@ -138,3 +138,38 @@ export function partitionSilk(mesh){
     }
   };
 }
+
+// Schedule static vertex and index uploads on the approach to each chapter.
+// One attribute is the smallest upload supported by the shared renderer.
+export function stageScenery(scene,renderer){
+  const windows=[
+    ['Spider grove',22,55],['aqueduct',108,137],['kraken',139,158],
+    ['Forecourt',250,273],['gallery',272,305],['vault',395,428],
+    ['astronomy',480,516],['Covered bridge',506,523],['Quidditch',524,546],
+    ['Spider Hollow',730,765],['maze',850,874],['ship',1010,1046],
+  ];
+  const queue=[];
+  for(const [name,start,end] of windows){
+    const pending=[],seen=new Set();
+    scene.getObjectByName(name)?.traverse(({geometry})=>{
+      if(!geometry)return;
+      for(const attr of [...Object.values(geometry.attributes),geometry.index]){
+        if(!attr||seen.has(attr)||attr.usage!==35044||attr.array.byteLength<16384)continue;
+        seen.add(attr);
+        pending.push({geometry,attr});
+      }
+    });
+    if(pending.length)queue.push({start,end,pending});
+  }
+  return time=>{
+    for(const {start,end,pending} of queue){
+      if(time<start||time>=end||!pending.length)continue;
+      let bytes=0;
+      for(let i=0;i<6&&pending.length&&bytes<384*1024;i++){
+        const {geometry,attr}=pending.pop();
+        if(renderer.stageAttribute(geometry,attr))bytes+=attr.array.byteLength;
+      }
+      break;
+    }
+  };
+}

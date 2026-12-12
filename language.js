@@ -20,7 +20,7 @@ export const ui=Object.fromEntries(Object.entries({
   xrError:'全空间启动失败，请重试或选择窗口模式。|VR could not start. Retry or choose Window.|Échec du mode VR. Réessayez ou passez en mode fenêtre.|VR を起動できません。再試行するか、ウィンドウを選択してください。|VR-Start fehlgeschlagen. Erneut versuchen oder Fenster wählen.|No se pudo iniciar la RV. Reintenta o elige Ventana.',
   shaders:'正在预编译场景光影|Preparing lighting|Préparation de l’éclairage|ライティングの準備中|Beleuchtung wird vorbereitet|Preparando iluminación',
   warm:'正在准备双目画面|Preparing stereo views|Préparation de la vue 3D|立体表示の準備中|3D-Ansicht wird vorbereitet|Preparando la vista 3D',
-  guide:'稍低头，魔杖悬停操作。指向空处，甩动施法|Look down and hold your aim. Flick away from the panel to cast.|Visez et maintenez. Lancez un sort d’un geste hors du panneau.|下を向き、杖を止めて選択。パネルの外で振って魔法を発動|Zum Auswählen zielen und halten. Abseits der Tafel zum Zaubern schwingen.|Apunta y mantén. Agita la varita fuera del panel para lanzar un hechizo.',
+  guide:'低头悬停操作。施法时抬手、下甩、停住|Look down to aim and hold. Raise, flick down and stop to cast.|Visez vers le bas et maintenez. Levez la main, abaissez-la d’un coup et arrêtez-la.|下を向き、杖を止めて選択。杖を上げて振り下ろし、ピタッと止めると発動|Zum Auswählen ruhig zielen. Zum Zaubern anheben, nach unten schwingen und stoppen.|Apunta hacia abajo y mantén. Para lanzar, levanta la mano, bájala de golpe y frena.',
   previous:'上一站|Previous|Précédent|前の駅|Zurück|Anterior',
   next:'下一站|Next|Suivant|次の駅|Weiter|Siguiente',
   pause:'暂停|Pause|Pause|一時停止|Pause|Pausa',
@@ -38,7 +38,7 @@ export const ui=Object.fromEntries(Object.entries({
   avis:'飞鸟群群|Flock of Birds|Vol d’oiseaux|鳥よ|Vogelschwarm|Bandada de aves',
   incendio:'火焰熊熊|Fire-Making Charm|Sortilège de feu|燃えよ|Feuerzauber|Hechizo de fuego',
   glacius:'冰冻咒|Freezing Charm|Sortilège de gel|凍れ|Gefrierzauber|Hechizo de hielo',
-  stars:'星光绽放|Starburst|Éclat des étoiles|星よ輝け|Sternenzauber|Estallido estelar',
+  patronus:'呼神护卫|Patronus Charm|Sortilège du Patronus|守護霊よ来たれ|Patronus-Zauber|Encantamiento patronus',
 }).map(([key,line])=>[key,pick(line)]));
 
 // The Chinese titles live with the scene timestamps in boarding.js.

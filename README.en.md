@@ -12,9 +12,11 @@ Take a 20-minute roller coaster ride through the station, the Forbidden Forest, 
 
 Open the link in PICO Browser. The page downloads, decompresses and builds the scenery automatically. It also precompiles shaders for immersive mode to reduce stalls as new scenes come into view. When you see **Ready to ride**, sit down, face forward and select **Start ride** or **Choose scene**. The browser may ask you to confirm immersive mode. Each eye gets its own view, so you can turn your head and lean to look around. Choose **Window** for a flat preview.
 
-Look down slightly to see the console. Raise either hand to summon the wand, or aim with a controller. A button lights up when you point at it. Hold steady for 0.8 seconds to fill the ring around the reticle and activate the button. Restart and exit take 1.3 seconds. Move away to cancel or to use the same button again.
+Look down slightly to see the console. Raise either hand to summon the wand. When you look down, the wand tilts like a pen so you can keep your wrist relaxed. You can also aim with a controller. A button lights up when you point at it. Hold steady for 0.8 seconds to fill the ring around the reticle and activate the button. Restart and exit take 1.3 seconds. Move away to cancel or to use the same button again.
 
-Away from the console, hold the wand still briefly, then flick your wrist to cycle through six spells. The console, scene names and spell descriptions follow your device language and support Chinese, English, French, Japanese, German and Spanish.
+Away from the console, **raise the wand, flick downward and stop sharply**. The spell fires as you stop. Lifting, sweeping sideways or slowly lowering your hand will not cast a spell. Six effects cycle in order with variations on each cast, from strands of light and a shield to birds, fire, ice and a silver whale.
+
+The console, scene names and spell descriptions follow your device language and support Chinese, English, French, Japanese, German and Spanish.
 
 - Aim at the timeline to preview a time and hold steady to jump there. The buttons below switch scenes or skip 10 seconds in either direction.
 - Use the center button to pause or resume. Select **Speed** to pick a rate from 0.5× to 4× or use the minus and plus buttons to step through the options.

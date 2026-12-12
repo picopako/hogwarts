@@ -32,9 +32,9 @@ function status(label){
 }
 async function getRide(){
   if(three)return three;
-  const source='./engine/BL5ICTOK.js?v=11';
+  const source='./engine/BL5ICTOK.js?v=12';
   if(!window.DecompressionStream)return import(source);
-  const r=await fetch('./scenery.bin?v=11',{signal:AbortSignal.timeout(90000)});
+  const r=await fetch('./scenery.bin?v=12',{signal:AbortSignal.timeout(90000)});
   if(!r.ok)throw Error('Scenery '+r.status);
   let bytes=0;
   const meter=new TransformStream({transform(chunk,out){
@@ -498,6 +498,7 @@ async function startXR(pos){
         }
         loader?.dispose();loader=null;
         dashboard=cockpit(three,engine.xrSeat,actions);
+        renderer.compile(engine.xrSeat,engine.camera,engine.world);
         stage.dataset.view=mode='world';
         opening=false;
         controls();go(pos);play();
@@ -513,7 +514,10 @@ async function startXR(pos){
       });
       // A paused train still follows the headset, without recomputing the world.
       if(!playing && t===engine.time)renderer.render(engine.world,engine.camera);
-      else engine.draw(t,0,0,rate);
+      else {
+        engine.draw(t,0,0,rate);
+        if(playing)engine.stageBuffers?.(t);
+      }
     }
     renderer.setAnimationLoop((now,frame)=>{
       try{render(now,frame)}
