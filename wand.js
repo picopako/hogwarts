@@ -46,7 +46,7 @@ export function wand(three,seat,surface){
   rod.name='Wand';
   const vec=()=>new three.Vector3();
   const axis=new three.Vector3(0,0,1),direction=vec(),desired=vec();
-  const web=vec(),heel=vec(),side=vec(),normal=vec(),tip=vec(),motionTip=vec(),lastTip=vec();
+  const web=vec(),heel=vec(),side=vec(),normal=vec(),tip=vec();
   const fx=spellEffects(three,seat);
   const badge=surface(three,seat,.42,768,144);
   const light=surface(three,seat,.055,128,128);
@@ -58,41 +58,29 @@ export function wand(three,seat,surface){
     obj.renderOrder=20006+i;obj.layers.set(1);obj.visible=false;
   }
   let source,spell=-1,castAt=-Infinity,lastFrame=-Infinity,blockedUntil=0;
-  let phase='idle',low=Infinity,high=0,peak=0,peakAt=0,raisedAt=0,slowAt=0;
-  let speed=0,down=0;
+  let tipY=0,down=0,top=0,descending=false;
   function disarm(){
-    phase='idle';low=Infinity;peak=slowAt=0;
+    descending=false;
+    top=tipY;
+    down=0;
   }
-  function stoppedFlick(now){
-    const y=motionTip.y;
+  function endedDownstroke(now){
     if(now<blockedUntil){disarm();return false}
-    if(phase==='idle'){
-      low=Math.min(low,y);
-      if(y-low>.052&&down<-.28){
-        high=y;raisedAt=now;phase='raised';
-      }
-    }else if(phase==='raised'){
-      if(y>high){high=y;raisedAt=now}
-      if(now-raisedAt>1400){disarm();return false}
-      if(down>1.02&&high-y>.035&&down>speed*.55){
-        phase='descending';peak=down;peakAt=now;
-      }
-    }else{
-      if(down>=peak){peak=down;peakAt=now}
-      // A continuous fast stroke may last longer than the braking window.
-      if(down>peak*.72)peakAt=now;
-      if(now-peakAt>115||now-raisedAt>1900){disarm();return false}
-      if(speed>Math.min(.62,.32*peak)||high-y<.105){slowAt=0;return false}
-      if(!slowAt)slowAt=now;
-      if(now-slowAt>=14){disarm();return true}
+    // Only the vertical component matters. A sideways follow-through and
+    // an immediate upward rebound both finish a downward stroke.
+    if(down<=.14){
+      const cast=descending;
+      disarm();
+      return cast;
     }
+    if(down>.60&&top-tipY>.032)descending=true;
     return false;
   }
   const ray={source:null,origin:rod.position,direction};
   function reset(){
     source=ray.source=null;
     rod.visible=light.mesh.visible=false;
-    disarm();speed=down=0;
+    disarm();
   }
   function track(frame,space,pose,now){
     let best=-Infinity,selected,base,wrist,pinky,thumb,aim;
@@ -134,7 +122,8 @@ export function wand(three,seat,surface){
     }else{reset();return}
     // Measure the physical stroke before applying the pen angle. Looking
     // down or moving the panel must never produce a downward stroke.
-    motionTip.copy(web).addScaledVector(desired,.237);
+    const lastY=tipY;
+    tipY=web.y+desired.y*.237;
     if(wrist&&base!==wrist){
       const blend=Math.min(1,Math.max(0,(pose.transform.matrix[9]-.10)/.25));
       const horizontal=Math.hypot(desired.x,desired.z);
@@ -148,8 +137,8 @@ export function wand(three,seat,surface){
     if(source!==selected||dt<=0||dt>.10||rod.position.distanceToSquared(web)>.04){
       reset();
       rod.position.copy(web);direction.copy(desired);
-      lastTip.copy(motionTip);
     }else{
+      down+=((lastY-tipY)/dt-down)*(1-Math.exp(-dt/.016));
       // Time-based smoothing stays responsive at both half and full refresh rate.
       const weight=1-Math.exp(-dt/.023);
       rod.position.lerp(web,weight);
@@ -163,12 +152,6 @@ export function wand(three,seat,surface){
     tip.copy(rod.position).addScaledVector(direction,.237);
     light.mesh.position.copy(tip);
     light.mesh.quaternion.copy(pose.transform.orientation);
-    if(dt>0&&dt<=.10){
-      const weight=1-Math.exp(-dt/.024);
-      speed+=(motionTip.distanceTo(lastTip)/dt-speed)*weight;
-      down+=((lastTip.y-motionTip.y)/dt-down)*weight;
-    }
-    lastTip.copy(motionTip);
     return ray;
   }
   function interact(point,now){
@@ -180,7 +163,7 @@ export function wand(three,seat,surface){
       blockedUntil=now+180;disarm();
       return;
     }
-    if(!stoppedFlick(now))return;
+    if(!endedDownstroke(now))return;
     blockedUntil=now+680;
     spell=(spell+1)%spells.length;
     castAt=now;

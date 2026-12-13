@@ -3,7 +3,7 @@ import {ui} from './language.js';
 // This panel is a mesh in the seated reference frame. Its hit targets use the
 // same canvas coordinates as the artwork, including the seek bar.
 const width = 1280, height = 528;
-const depth = .62, drop = .54, panelWidth = .68;
+const depth = .62, drop = .59, panelWidth = .68;
 const radius = Math.hypot(depth, drop);
 const cos = depth/radius, sin = drop/radius;
 const gold = '#f2cd88', ivory = '#fff0c4';
@@ -256,8 +256,9 @@ export function cockpit(three, seat, actions) {
     update(frame,space,pose,state){
       const now=performance.now();
       const tilt=pose.transform.matrix[9];
-      mesh.visible=tilt>(mesh.visible ? .075 : .115);
-      mesh.material.opacity=Math.min(1,Math.max(0,(tilt-.075)*9));
+      const lookingDown=tilt>.18;
+      mesh.visible=lookingDown||(mesh.visible&&tilt>.13);
+      mesh.material.opacity=Math.min(1,Math.max(0,(tilt-.13)*9));
       const ray=magic.track(frame,space,pose,now);
       if(ray?.source!==active||now-previousFrame>140){
         focus=null;
@@ -265,9 +266,9 @@ export function cockpit(three, seat, actions) {
       }
       previousFrame=now;
       point=mesh.visible&&ray?intersect(ray):null;
-      const id=hit(point);
+      const id=lookingDown?hit(point):null;
       const progress=dwell(now,id);
-      reticle.mesh.visible=!!point;
+      reticle.mesh.visible=lookingDown&&!!point;
       preview.mesh.visible=id==='seek';
       magic.interact(point,now);
       if(point){

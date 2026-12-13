@@ -14,7 +14,7 @@ Open the link in PICO Browser. The page downloads, decompresses and builds the s
 
 Look down slightly to see the console. Raise either hand to summon the wand. When you look down, the wand tilts like a pen so you can keep your wrist relaxed. You can also aim with a controller. A button lights up when you point at it. Hold steady for 0.8 seconds to fill the ring around the reticle and activate the button. Restart and exit take 1.3 seconds. Move away to cancel or to use the same button again.
 
-Away from the console, **raise the wand, flick downward and stop sharply**. The spell fires as you stop. Lifting, sweeping sideways or slowly lowering your hand will not cast a spell. Six effects cycle in order with variations on each cast, from strands of light and a shield to birds, fire, ice and a silver whale.
+Away from the console, **flick the wand downward**. The spell fires when the tip stops descending or rebounds, even if your hand is still moving forward or sideways. Lifting, sweeping sideways or slowly lowering your hand will not cast a spell. Six effects cycle in order with variations on each cast, from strands of light and a shield to birds, fire, ice and a silver whale.
 
 The console, scene names and spell descriptions follow your device language and support Chinese, English, French, Japanese, German and Spanish.
 

@@ -20,7 +20,7 @@ export const ui=Object.fromEntries(Object.entries({
   xrError:'全空间启动失败，请重试或选择窗口模式。|VR could not start. Retry or choose Window.|Échec du mode VR. Réessayez ou passez en mode fenêtre.|VR を起動できません。再試行するか、ウィンドウを選択してください。|VR-Start fehlgeschlagen. Erneut versuchen oder Fenster wählen.|No se pudo iniciar la RV. Reintenta o elige Ventana.',
   shaders:'正在预编译场景光影|Preparing lighting|Préparation de l’éclairage|ライティングの準備中|Beleuchtung wird vorbereitet|Preparando iluminación',
   warm:'正在准备双目画面|Preparing stereo views|Préparation de la vue 3D|立体表示の準備中|3D-Ansicht wird vorbereitet|Preparando la vista 3D',
-  guide:'低头悬停操作。施法时抬手、下甩、停住|Look down to aim and hold. Raise, flick down and stop to cast.|Visez vers le bas et maintenez. Levez la main, abaissez-la d’un coup et arrêtez-la.|下を向き、杖を止めて選択。杖を上げて振り下ろし、ピタッと止めると発動|Zum Auswählen ruhig zielen. Zum Zaubern anheben, nach unten schwingen und stoppen.|Apunta hacia abajo y mantén. Para lanzar, levanta la mano, bájala de golpe y frena.',
+  guide:'低头悬停操作。向下甩杖，下落结束即施法|Look down and hover to select. Flick down to cast at the end of the stroke.|Baissez la tête et maintenez la visée. Le sort part à la fin du geste vers le bas.|下を向き、杖を止めて選択。杖を振り下ろし終えると発動|Nach unten schauen und auf die Taste zielen. Der Zauber wirkt am Ende des Abschwungs.|Mira abajo y mantén la puntería. El hechizo se lanza al terminar el movimiento hacia abajo.',
   previous:'上一站|Previous|Précédent|前の駅|Zurück|Anterior',
   next:'下一站|Next|Suivant|次の駅|Weiter|Siguiente',
   pause:'暂停|Pause|Pause|一時停止|Pause|Pausa',
