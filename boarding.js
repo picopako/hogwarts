@@ -32,9 +32,10 @@ function status(label){
 }
 async function getRide(){
   if(three)return three;
-  const source='./engine/BL5ICTOK.js?v=12';
+  const tag=`${BUILD_VERSION}-${BUILD_HASH}`;
+  const source=`./engine/BL5ICTOK.js?v=${tag}`;
   if(!window.DecompressionStream)return import(source);
-  const r=await fetch('./scenery.bin?v=12',{signal:AbortSignal.timeout(90000)});
+  const r=await fetch(`./scenery.bin?v=${tag}`,{signal:AbortSignal.timeout(90000)});
   if(!r.ok)throw Error('Scenery '+r.status);
   let bytes=0;
   const meter=new TransformStream({transform(chunk,out){
@@ -50,6 +51,7 @@ async function getRide(){
 }
 
 const $=id=>document.getElementById(id),stage=$('stage'),score=$('score'),panel=$('panel');
+if($('buildVersion'))$('buildVersion').textContent=`${BUILD_VERSION} · ${BUILD_HASH}`;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const stamp=v=>[Math.floor(v/60),Math.floor(v)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const icon=(id,name,title)=>{$(id).querySelector('use').setAttribute('href','#'+name);if(title)$(id).title=title};

@@ -74,7 +74,7 @@ h1{font:900 1em/1.22 var(--serif);letter-spacing:.073em;padding-left:.073em;back
 .flourish svg{width:14px;height:14px}
 .flourish:before,.flourish:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e3ba7115,#e3ba7199)}
 .flourish:after{transform:scaleX(-1)}
-#spec{font:14px var(--latin);letter-spacing:.14em}#spec span{font-size:9px;color:#d9aa61}
+#spec{font:14px var(--latin);letter-spacing:.14em}#spec span{font-size:9px;color:#d9aa61}#spec #buildVersion{font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:#e6d5b5b8}
 .upper,.lower{left:0;right:0;padding:0 var(--inset);transition:opacity .45s;pointer-events:none}
 .bar button,.bar input{pointer-events:auto}
 .upper{top:0;padding-top:var(--top);padding-bottom:58px;gap:18px;background:linear-gradient(#030611b3,transparent);text-shadow:0 2px 5px #000}
@@ -324,7 +324,7 @@ html[data-immersive],html[data-immersive] body{background:transparent}
    <div id="ready" role="status" aria-live="polite">正在准备魔法列车</div>
    <button class="routeBtn openMap"><svg><use href="#map"/></svg>选择场景</button>
   </div>
-  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN</span></div>
+  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN<span>✦</span><span id="buildVersion">v14 · 15e8451e</span></span></div>
  </section>
  <div id="signpost" aria-hidden="true"></div>
  <div id="touch" aria-label="点击暂停或继续，拖动环视"></div>
@@ -386,6 +386,6 @@ html[data-immersive],html[data-immersive] body{background:transparent}
     button.onclick=()=>location.reload();
   };
   const bootTimer=setTimeout(failBoot,30000);
-  import('./ride.js?v=13').catch(failBoot).finally(()=>clearTimeout(bootTimer));
+  import('./ride.js?v=v14-15e8451e').catch(failBoot).finally(()=>clearTimeout(bootTimer));
 </script>
 </html>

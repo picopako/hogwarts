@@ -30,7 +30,7 @@ export function rideDetail(scene){
     far.boundingSphere=mesh.boundingSphere;
     const matrices=mesh.instanceMatrix,colors=mesh.instanceColor;
     if(colors)far.instanceColor=colors.clone();
-    const radius=mesh.name.includes('Archivolt')?32:mesh.name.includes('Lancet')?22:14;
+    const radius=mesh.name.includes('Archivolt')?38:mesh.name.includes('Lancet')?28:18;
     let branch=mesh;
     while(branch.parent!==scene)branch=branch.parent;
     groups.push({mesh,branch,far,matrices,colors,count:mesh.count,radius,
@@ -65,8 +65,24 @@ export function rideDetail(scene){
         if(colors)for(let l=0;l<3;l++)batch.instanceColor.array[k*3+l]=colors.array[i*3+l];
       }
       far.visible=far.count>0;
-      mesh.instanceMatrix.needsUpdate=far.instanceMatrix.needsUpdate=true;
-      if(colors)mesh.instanceColor.needsUpdate=far.instanceColor.needsUpdate=true;
+      mesh.instanceMatrix.clearUpdateRanges();
+      if(mesh.count)mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
+      mesh.instanceMatrix.needsUpdate=true;
+      if(far.count){
+        far.instanceMatrix.clearUpdateRanges();
+        far.instanceMatrix.addUpdateRange(0,far.count*16);
+        far.instanceMatrix.needsUpdate=true;
+      }
+      if(colors){
+        mesh.instanceColor.clearUpdateRanges();
+        if(mesh.count)mesh.instanceColor.addUpdateRange(0,mesh.count*3);
+        mesh.instanceColor.needsUpdate=true;
+        if(far.count){
+          far.instanceColor.clearUpdateRanges();
+          far.instanceColor.addUpdateRange(0,far.count*3);
+          far.instanceColor.needsUpdate=true;
+        }
+      }
     }
   }
   return {enable,update};
