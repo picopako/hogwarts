@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync} from 'node:fs';
 
-const VERSION='v14';
+const VERSION='v15';
 const bundle=(entry,...args)=>execFileSync('npx',['--yes','esbuild@0.28.2',entry,'--bundle','--format=esm','--minify','--legal-comments=inline',...args],{maxBuffer:32*1024*1024});
 
 const engineBundle=bundle('engine/BL5ICTOK.js');
@@ -18,6 +18,7 @@ const buildHash=createHash('sha256')
   .update(readFileSync('wand.js'))
   .update(readFileSync('spells.js'))
   .update(readFileSync('language.js'))
+  .update(readFileSync('quality.js'))
   .digest('hex')
   .slice(0,8);
 

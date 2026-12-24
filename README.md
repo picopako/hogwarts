@@ -24,7 +24,11 @@
 
 ## 在电脑上体验
 
-普通浏览器默认使用窗口模式。拖动鼠标环视，空格暂停或继续，左右键跳转，上下键调速。按 C 选择场景，按 F 切换全屏。
+普通浏览器默认使用窗口模式。拖动鼠标环视，空格暂停或继续，左右键跳转，上下键调速。按 C 选择或搜索场景，按 [ 和 ] 切换上一站、下一站，按 P 把当前画面存成 PNG，按 F 切换全屏。
+
+去过的场景会带 ✓，首页可以从上次的位置继续。这些记录只保存在当前浏览器。
+
+画质默认按设备自动选择，可在「乘坐指南」里改成流畅、均衡或精细，也可以在网址后加 `?quality=smooth`、`balanced` 或 `high`。持续掉帧时会自动逐级降低负载。
 
 ## 本地运行
 
@@ -38,7 +42,7 @@ WebXR 需要 HTTPS 或 localhost。用 USB 调试连接 PICO 后，可以执行 
 
 ### 更新资源
 
-仓库已包含运行文件。改动 `boarding.js`、`cockpit.js`、`wand.js`、`spells.js`、`language.js` 或 `engine/` 后，用 Node.js 运行 `node pack.mjs`，重新生成 `ride.js` 和 `scenery.bin`。首次打包需要联网下载 esbuild。
+仓库已包含运行文件。改动 `boarding.js`、`cockpit.js`、`wand.js`、`spells.js`、`language.js`、`quality.js` 或 `engine/` 后，用 Node.js 运行 `node pack.mjs`，重新生成 `ride.js` 和 `scenery.bin`。首次打包需要联网下载 esbuild。
 
 PICO 使用约 11.4 MB 的压缩场景和约 10.1 MB 的 Opus 音轨。不支持 Opus 的浏览器使用原版 M4A 音轨。选择场景时才加载预览图。
 

@@ -1,5 +1,6 @@
 import {cockpit,loadingScreen} from './cockpit.js';
-import {ui,lang,sceneNames} from './language.js';
+import {ui,lang,sceneNames,englishNames} from './language.js';
+import {tiers,modes,detectTier,gpuName,isMobile,readMode,saveMode,governor} from './quality.js';
 // [passenger clock, display name, image time]. The source and the live ride
 // use the same seconds so a viewer can switch without losing their place.
 const chapters=[
@@ -15,6 +16,9 @@ const chapters=[
  [1018,'打人柳',1040],[1046,'幽灵帆船',1049],[1065,'摄魂怪',1092],[1107,'霍格莫德村',1129],
  [1150,'魔法烟花',1160],[1171,'回到车站',1178]
 ];
+// Search accepts the current language as well as Chinese and English names.
+const plain=text=>text.normalize('NFD').replace(/[\u0300-\u036f’'\s]/g,'').toLowerCase();
+const searchKeys=chapters.map(([,name],i)=>[name,englishNames[i],sceneNames?.[i]||''].map(plain).join('|'));
 if(sceneNames)chapters.forEach((chapter,i)=>chapter[1]=sceneNames[i]);
 const captions=[
  [3.6,'Hogsmeade Station'],[37.85,'The Forbidden Forest'],[122.9,'The Black Lake'],
@@ -57,6 +61,17 @@ const stamp=v=>[Math.floor(v/60),Math.floor(v)%60].map(n=>String(n).padStart(2,'
 const icon=(id,name,title)=>{$(id).querySelector('use').setAttribute('href','#'+name);if(title)$(id).title=title};
 const set=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
 const still=n=>'scenes/'+n+'.jpg';
+// Translate the page before anything reads its labels.
+for(const el of document.querySelectorAll('[data-t]'))el.textContent=ui[el.dataset.t];
+for(const el of document.querySelectorAll('[data-tip]'))el.title=ui[el.dataset.tip]+(el.dataset.key?' ('+el.dataset.key+')':'');
+$('scrub').setAttribute('aria-label',ui.progress);$('touch').setAttribute('aria-label',ui.view);
+$('speeds').setAttribute('aria-label',ui.playSpeed);
+$('search').placeholder=ui.search;$('search').setAttribute('aria-label',ui.search);
+document.title=ui.title;
+const memory={
+ get(name){try{return JSON.parse(localStorage.getItem('hogwarts.'+name))}catch{return null}},
+ set(name,value){try{localStorage.setItem('hogwarts.'+name,JSON.stringify(value))}catch{}},
+};
 const label=$('signpost');
 const captionAt=(t)=>{
  const i=captions.findLastIndex(([start])=>start<=t);
@@ -70,6 +85,33 @@ let request=0,hideTimer,msgTimer,dirty=false,zoomX=0,zoomY=0,drag=null,resume=fa
 const rates=[.5,.75,1,1.25,1.5,2,3,4];
 let opening=false,scrubbing=false,preparing=true;
 let xrRide;
+let qualityMode=readMode(),autoTier='smooth';
+const pacer=governor();
+const tierName=()=>qualityMode==='auto'?autoTier:qualityMode;
+const quality=()=>tiers[tierName()];
+// Window mode gives up pixels first, then the soft contact shadows.
+function paceWindow(){
+ const {pixels}=quality();
+ pacer.start(60,[
+   ()=>engine.setQuality({pixels:pixels*.7}),
+   ()=>engine.setQuality({contact:0}),
+   ()=>engine.setQuality({pixels:pixels*.45}),
+ ]);
+}
+function chooseQuality(mode){
+ qualityMode=mode;saveMode(mode);
+ if(engine&&!xrRide){engine.setQuality(quality());paceWindow();dirty=true}
+ showQuality();
+}
+function showQuality(){
+ for(const button of $('quality').children){
+   button.setAttribute('aria-pressed',String(button.dataset.mode===qualityMode));
+   if(button.dataset.mode==='auto')button.textContent=ui.auto+(ready?' · '+ui[autoTier]:'');
+ }
+}
+// Entering a chapter uploads its geometry. That hitch is not sustained load.
+let lastChapter=-1;
+function newScene(){const i=chapter(),changed=i!==lastChapter;lastChapter=i;return changed}
 function duration(){return engine?.route.duration||1199.867}
 function chapter(){return Math.max(0,chapters.findLastIndex(s=>s[0]<=t))}
 function message(s,delay=1700){clearTimeout(msgTimer);set('notice',s);$('notice').classList.add('show');msgTimer=setTimeout(()=>$('notice').classList.remove('show'),delay)}
@@ -82,8 +124,9 @@ function resetHead(){zoomX=zoomY=0;drag=null;dirty=true}
 function home(){
  if(xrRide){xrRide.session?.end().catch(console.error);return}
  hideSpeeds();scrubbing=false;tip.hidden=true;
+ if(mode==='world'&&t>0)savePlace();
  request++;opening=false;playing=false;score.pause();stage.dataset.view=mode='home';waiting();resetHead();reveal();t=0;
- $('notice').classList.remove('show');
+ $('notice').classList.remove('show');showContinue();
 }
 function showControls(){
  if(mode==='home')return;
@@ -115,7 +158,7 @@ function prepareTrack(){
  }).then(blob=>{
    score.src=URL.createObjectURL(blob.slice(0,blob.size,opus?'audio/webm':'audio/mp4'));
    score.load();
- }).catch(()=>{audioFetch=null;if(playing&&!muted)message('声音暂未载入，可继续乘坐')});
+ }).catch(()=>{audioFetch=null;if(playing&&!muted)message(ui.noSound)});
  return audioFetch;
 }
 function cueAudio(){
@@ -135,8 +178,8 @@ function followAudio(){
  score.play().catch(e=>{
    interrupted=e.name==='AbortError';
    if(!playing||muted||e.name==='AbortError')return;
-   if(e.name==='NotAllowedError'){sound();message('轻点声音按钮开启音频')}
-   else message('暂时无法播放声音');
+   if(e.name==='NotAllowedError'){sound();message(ui.tapSound)}
+   else message(ui.soundFailed);
  }).finally(()=>{
     startAudioPending=false;
     if(interrupted&&playing&&!muted&&!scrubbing&&score.paused)requestAnimationFrame(followAudio);
@@ -151,7 +194,7 @@ function go(x){
  t=clamp(x,0,duration());
  resetHead();lastFrame=performance.now();
  if(!scrubbing){
-   if(t>=duration()){pause();message('已返回车站 · 轻点画面再次出发',2800)}
+   if(t>=duration()){pause();message(ui.arrived,2800)}
    cueAudio();followAudio();
  }
  showControls();reveal();
@@ -160,8 +203,8 @@ function skip(seconds){
  if(mode!=='world'||opening)return;
  hideSpeeds();finishScrub();
  const start=t;go(start+seconds);
- const tip=seconds<0?'快退':'快进';
- if(t<duration())message(t===0?'已到起点':tip+' '+Math.round(Math.abs(t-start))+' 秒　'+clockLabel(t),950);
+ const sign=seconds<0?'−':'+';
+ if(t<duration())message(t===0?ui.atStart:sign+Math.round(Math.abs(t-start))+' '+ui.seconds+'　'+clockLabel(t),950);
 }
 function sound(){
  muted=!muted;score.muted=muted;
@@ -187,7 +230,7 @@ function setSpeed(r){
  rate=r;lastFrame=performance.now();
  if(audioReady)score.playbackRate=rate;
  set('rateText',rate+'×');
- pace.setAttribute('aria-label','播放倍速，当前 '+rate+' 倍');
+ pace.setAttribute('aria-label',ui.playSpeed+' '+rate+'×');
  for(const button of speedMenu.children)button.setAttribute('aria-pressed',String(+button.dataset.rate===rate));
  reveal();
 }
@@ -195,9 +238,16 @@ function chooseRate(r){
  const focused=speedMenu.contains(document.activeElement);
  hideSpeeds();setSpeed(r);
  if(focused)pace.focus({preventScroll:true});
- message('播放速度　'+rate+'×',950);
+ message(ui.playSpeed+'　'+rate+'×',950);
 }
 function changeSpeed(dir){chooseRate(rates[clamp(rates.indexOf(rate)+dir,0,rates.length-1)])}
+for(const mode of modes){
+ const button=document.createElement('button');button.type='button';
+ button.dataset.mode=mode;button.textContent=ui[mode];
+ button.onclick=()=>chooseQuality(mode);
+ $('quality').append(button);
+}
+set('qualityLabel',ui.quality);$('quality').setAttribute('aria-label',ui.quality);
 for(const r of rates){
  const button=document.createElement('button');button.type='button';
  button.dataset.rate=r;button.textContent=r+'×';
@@ -205,10 +255,11 @@ for(const r of rates){
  speedMenu.append(button);
 }
 function playState(running){
- icon('toggle',running?'pause':'play',running?'暂停 (空格)':'继续播放 (空格)');
+ icon('toggle',running?'pause':'play',(running?ui.pause:ui.resume)+' ('+ui.space+')');
  $('toggle').setAttribute('aria-label',$('toggle').title);
 }
 function pause(){
+ if(playing)savePlace();
  playing=false;score.pause();showControls();playState(false);reveal();
 }
 function play(){
@@ -291,23 +342,43 @@ async function startWindow(pos=0){
    try{
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      if(serial!==request)return;
-     engine.resize();engine.draw(pos,0,0,rate);captionAt(pos);
+     paceWindow();engine.resize();engine.draw(pos,0,0,rate);captionAt(pos);
      await new Promise(resolve=>requestAnimationFrame(resolve));
      if(serial!==request)return;
      controls();opening=false;waiting();go(pos);
      play();
    }catch(e){
      console.error(e);home();
-     message(e instanceof TypeError&&/import|fetch|module|network/i.test(e.message)?'场景载入失败，请检查连接后重试。':'实时模式需要 WebGL 2，请在开启硬件加速的浏览器中打开。',5500);
+     message(e instanceof TypeError&&/import|fetch|module|network/i.test(e.message)?ui.sceneFailed:ui.needWebGL,5500);
    }
  }
 }
+// Two seconds of riding marks a scene as visited. The position is kept so a
+// twenty minute journey can be finished later. Both stay in this browser.
+const saved=memory.get('visited');
+const visited=new Set(Array.isArray(saved)?saved.filter(i=>chapters[i]):[]);
+let sceneTime=0,sceneIndex=-1,lastSave=0;
+function remember(now,elapsed){
+ const i=chapter();
+ if(i!==sceneIndex){sceneIndex=i;sceneTime=0}
+ sceneTime+=elapsed;
+ if(sceneTime>2&&!visited.has(i)){visited.add(i);memory.set('visited',[...visited])}
+ if(now-lastSave>5000){lastSave=now;savePlace()}
+}
+function savePlace(){memory.set('place',t>20&&t<duration()-20?Math.floor(t):0)}
+function showContinue(){
+ const place=Number(memory.get('place'))||0;
+ $('continue').hidden=!ready||place<=0||place>=duration();
+ $('continue').querySelector('span').textContent=ui.resumeAt.replace('%',stamp(place));
+ $('continue').onclick=()=>start(place);
+}
 function advance(now,elapsed){
  if(!playing||scrubbing)return;
+ remember(now,elapsed);
  t=Math.min(duration(),t+Math.min(elapsed,.25)*rate);
  if(audioReady&&!muted&&!score.paused&&!score.seeking&&now-lastSync>1200&&
     Math.abs(score.currentTime-t)>.235*rate)cueAudio();
- if(t>=duration()){t=duration();pause();message('已返回车站 · 轻点画面再次出发',3600)}
+ if(t>=duration()){t=duration();pause();message(ui.arrived,3600)}
  dirty=true;
 }
 function tick(now){
@@ -317,6 +388,7 @@ function tick(now){
  if(mode==='home'){dust(now);return}
  if(opening)return;
  if(mode==='world'&&engine){
+   pacer.sample(elapsed*1000,!playing||preparing||scrubbing||newScene());
    advance(now,elapsed);
    if(!drag&&(zoomX||zoomY)){
      const k=Math.exp(-elapsed*5.4);
@@ -413,10 +485,11 @@ async function startXR(pos){
     opening=false;
     waiting();
     engine?.setXRSeat(false);
+    engine?.setQuality(quality());
     if(!started&&fromHome){home();return}
     engine.resize();
     pause();setSpeed(oldRate);resetHead();
-    if(started)message('已返回网页，旅程已暂停');
+    if(started)message(ui.paused);
   }
 
   async function failed(error){
@@ -443,18 +516,26 @@ async function startXR(pos){
       if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
     });
     if(session.updateTargetFrameRate && session.supportedFrameRates?.includes(90) && session.frameRate!==90){
-      session.updateTargetFrameRate(90).catch(console.warn);
+      session.updateTargetFrameRate(90).then(()=>pacer.rate(session.frameRate||90)).catch(console.warn);
     }
     renderer=engine.renderer;
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
     xr.setReferenceSpaceType('local');
-    xr.setFramebufferScaleFactor(.76);
+    const tier=quality();
+    engine.setQuality(tier);
+    xr.setFramebufferScaleFactor(tier.scale);
     xr.enabled=true;
     await xr.setSession(session);
     if(xrRide!==ride||ride.cancelled)return;
-    xr.setFoveation(1);
-    renderer.toneMapping=4;
+    xr.setFoveation(tier.foveation);
+    const slowDown=()=>session.updateTargetFrameRate(72).then(()=>pacer.rate(72)).catch(console.warn);
+    pacer.start(session.frameRate||90,[
+      ...(tier.foveation<1?[()=>xr.setFoveation(1)]:[]),
+      ()=>engine.setQuality({cadence:2}),
+      ...(session.supportedFrameRates?.includes(72)?[slowDown]:[]),
+    ]);
+    renderer.toneMapping=three.headsetToneMapping;
     if(warmup.length)loader=loadingScreen(three);
     const actions={
       rates, rate:chooseRate, toggle, sound,
@@ -508,6 +589,7 @@ async function startXR(pos){
         lastFrame=now;
       }
       // A slow frame should not catapult the seat forward on recovery.
+      pacer.sample(now-lastFrame,!playing||newScene());
       advance(now,Math.min(.055,Math.max(0,(now-lastFrame)*.001)));
       lastFrame=now;
       dashboard.update(frame,space,pose,{
@@ -531,25 +613,44 @@ function panelContent(){
  $('destinations').scrollTop=0;
  $('destinations').replaceChildren(...chapters.map(([s,name,n],i)=>{
     const button=document.createElement('button'),img=document.createElement('img');
-    button.dataset.second=s;button.className='stop'+(mode==='world'&&i===chapter()?' now':'');
-    img.decoding='async';img.src=still(n);img.alt='';button.append(img);
+    button.dataset.second=s;button.className='stop'+(mode==='world'&&i===chapter()?' now':'')+(visited.has(i)?' seen':'');
+    img.decoding='async';img.loading='lazy';img.src=still(n);img.alt='';button.append(img);
     const label=document.createElement('span');label.textContent=name;
     const time=document.createElement('small');time.textContent=stamp(s);label.append(time);button.append(label);
+    if(visited.has(i))button.setAttribute('aria-label',name+' '+stamp(s)+' · '+ui.seen);
     button.onclick=()=>{resume=false;panel.close();if(mode==='world'){go(s);play()}else start(s)};
     return button;
  }));
+ set('visited',ui.visited.replace('%',visited.size));
+ $('search').value='';filterScenes();
 }
+function filterScenes(){
+ const text=plain($('search').value);
+ let found=0;
+ [...$('destinations').children].forEach((button,i)=>{
+   button.hidden=!searchKeys[i].includes(text);
+   if(!button.hidden)found++;
+ });
+ $('noMatch').hidden=found>0;set('noMatch',ui.noMatch);
+}
+$('search').addEventListener('input',()=>{filterScenes();$('destinations').scrollTop=0});
+$('search').addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.isComposing||!$('search').value.trim())return;
+ e.preventDefault();$('destinations').querySelector('.stop:not([hidden])')?.click();
+});
 function showPanel(help){
  if(opening)return;
  hideSpeeds();finishScrub();resume=playing;if(playing)pause();
  panel.classList.toggle('help',help);set('kicker',help?'RIDE GUIDE':'ROUTE SELECT');
- set('panelTitle',help?'乘坐指南':ui.choose);
+ set('panelTitle',help?ui.help:ui.choose);
  $('routePanel').hidden=help;$('info').hidden=!help;
  if(!help)panelContent();
  panel.showModal();panel.scrollTop=0;
  if(!help){
    const current=$('destinations').querySelector('.now');
    if(current)current.scrollIntoView({block:'center'});else $('destinations').scrollTop=0;
+   // A phone would cover the scenes with its keyboard.
+   if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('search').focus({preventScroll:true});
  }
 }
 panel.onclose=()=>{if(resume&&mode!=='home')play();resume=false;reveal()};
@@ -564,11 +665,33 @@ async function fullscreen(){
   if(document.fullscreenElement)await document.exitFullscreen();
   else if(stage.requestFullscreen)await stage.requestFullscreen();
   else if(stage.webkitRequestFullscreen)stage.webkitRequestFullscreen();
-  else message('此浏览器不支持网页全屏');
- }catch{message('当前浏览器无法切换全屏')}
+  else message(ui.noFullscreen);
+ }catch{message(ui.noFullscreen)}
 }
 $('screen').onclick=fullscreen;
-document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon('screen',f?'small':'full',f?'退出全屏 (F)':'全屏 (F)');$('screen').setAttribute('aria-label',$('screen').title)});
+// Save the current view without the interface. Draw and read in one task,
+// because the browser may clear the canvas afterwards.
+function photo(){
+ if(mode!=='world'||opening||xrRide)return;
+ try{
+   engine.draw(t,zoomX,zoomY,rate);
+   $('game').toBlob(blob=>{
+     if(!blob){message(ui.photoFailed);return}
+     const link=document.createElement('a');
+     link.href=URL.createObjectURL(blob);
+     link.download='hogwarts-'+stamp(t).replace(':','-')+'.png';
+     link.click();
+     setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+     message(ui.photoSaved);
+   },'image/png');
+ }catch(error){console.error(error);message(ui.photoFailed)}
+}
+$('photo').onclick=photo;
+function changeScene(step){
+ const i=clamp(chapter()+step,0,chapters.length-1);
+ hideSpeeds();finishScrub();go(chapters[i][0]);message(chapters[i][1],950);
+}
+document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon('screen',f?'small':'full',(f?ui.windowed:ui.fullscreen)+' (F)');$('screen').setAttribute('aria-label',$('screen').title)});
 const touch=$('touch');
 touch.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||opening)return;
@@ -603,7 +726,7 @@ window.addEventListener('keydown',e=>{
  }
  if(k===' '&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;
  if(k==='enter'&&e.target.tagName==='BUTTON')return;
- if(e.repeat&&[' ','f','m','r','c','?'].includes(k))return;
+ if(e.repeat&&[' ','f','m','r','c','p','[',']','?'].includes(k))return;
  if(k==='f')fullscreen();
  else if(k==='m')sound();
  else if(k==='c')showPanel(false);
@@ -614,12 +737,15 @@ window.addEventListener('keydown',e=>{
  else if(k===' '||k==='k')toggle();
  else if(k==='r'){go(0);play()}
  else if(k==='arrowright'||k==='arrowleft')skip((k==='arrowright'?1:-1)*(e.shiftKey?60:10));
+ else if(k==='p')photo();
+ else if(k==='['||k===']')changeScene(k===']'?1:-1);
  else if(k==='home')go(0);
  else if(k==='end')go(duration());
  else if(k==='arrowup'||k==='arrowdown')changeSpeed(k==='arrowup'?1:-1);
  else return;
  e.preventDefault();
 });
+playState(false);
 document.querySelectorAll('button[title]').forEach(b=>b.setAttribute('aria-label',b.title));
 const particles=$('dust'),ctx=particles.getContext('2d'),poster=document.querySelector('.panorama');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -652,8 +778,6 @@ async function board(){
   set('enterXR',ui.immersive);
   document.documentElement.lang=lang;
   $('pace').querySelector('span').textContent=ui.speed;
-  $('again').title=ui.restart;
-  $('sound').title=ui.mute;
   $('back10').textContent='−10 '+ui.seconds;
   $('forward10').textContent='+10 '+ui.seconds;
   document.querySelector('.openMap.plain span').textContent=ui.route;
@@ -662,7 +786,10 @@ async function board(){
   try{
     const track=prepareTrack();
     [three]=await Promise.all([getRide(),checkXR]);
-    const steps=three.worldSteps($('game'),false,undefined,vrSupported);
+    // PICO's desktop-mode browser can hide the word Android, so trust WebXR too.
+    const mobile=isMobile();
+    autoTier=detectTier({userAgent:navigator.userAgent,headset:vrSupported,mobile,gpu:gpuName});
+    const steps=three.worldSteps($('game'),false,undefined,vrSupported,quality());
     while(true){
       const step=steps.next();
       if(step.done){engine=step.value;break}
@@ -677,7 +804,7 @@ async function board(){
       const {renderer,world,camera}=engine;
       const oldTone=renderer.toneMapping;
       try{
-        renderer.toneMapping=4;
+        renderer.toneMapping=three.headsetToneMapping;
         await renderer.compileAsync(world,camera);
         // Compiling a program does not upload its image data. Stage the large
         // maps in small batches before the first frame that samples them.
@@ -701,6 +828,7 @@ async function board(){
     // Keep audio optional so an unavailable soundtrack never blocks the ride.
     await Promise.race([track,new Promise(resolve=>setTimeout(resolve,1200))]);
     ready=true;
+    showQuality();showContinue();
     readEntry();
     status(ui.ready);
     $('launch').disabled=$('windowRide').disabled=false;

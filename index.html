@@ -112,6 +112,18 @@ dialog h2{font:600 30px/1.3 var(--serif);letter-spacing:.16em;margin-bottom:22px
 #info{line-height:1.8;font-size:14px;color:#efe7d7cf}
 #info strong{color:var(--gold);font-weight:600;padding-right:.35em}
 #info p+p{margin-top:12px}
+.finder{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+#search{flex:1;min-width:0;max-width:340px;height:40px;padding:0 13px;font:16px system-ui,sans-serif;color:var(--ivory);background:#090d16cc;border:1px solid #d5b37561;border-radius:6px;user-select:text;-webkit-user-select:text}
+#search::placeholder{color:#e6d5b599}
+#visited{font-size:13px;color:#e6d5b5d9;white-space:nowrap;font-variant-numeric:tabular-nums}
+#noMatch{padding:26px 0;text-align:center;color:#e6d5b5d9}
+.stop.seen:before{content:"✓";position:absolute;z-index:1;top:8px;right:8px;width:22px;height:22px;border-radius:50%;font:700 13px/22px system-ui;text-align:center;color:#261909;background:#f5d092}
+#home #continue{margin-top:.2em}
+#stage[data-view=home] #photo{display:none}
+#info .choice{display:flex;align-items:center;gap:12px;margin-top:16px}
+#quality{display:flex;flex-wrap:wrap;gap:6px}
+#quality button{min-height:36px;padding:0 12px;font-size:14px;border:1px solid #d5b37561;border-radius:6px;background:#090d16aa}
+#quality button[aria-pressed=true]{color:#261909;border-color:#e2bf7f;background:linear-gradient(114deg,#e7c17f,#ffe9b4)}
 .keys{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:18px 0;border-block:1px solid #bb995440;padding:16px 0}
 kbd{font:13px system-ui;text-align:center;padding:2px 7px;border:1px solid #f1d09755;color:var(--ivory);border-radius:4px}
 #destinations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
@@ -203,6 +215,8 @@ html[data-immersive],html[data-immersive] body{background:transparent}
 #home .routeBtn{margin-top:.65em}
 #destinations{padding-top:4px}
 @media(max-width:480px){#launch{min-width:10.1em}}
+/* Long scene names wrap instead of running under the four round buttons. */
+@media(max-width:480px){.location{max-width:calc(86vw - 215px)}.location span{line-height:1.2;overflow-wrap:anywhere}}
 /* Transport controls use the same brass trim as the scene menu. */
 #stage .controls{gap:clamp(10px,1.45vw,24px)}
 #stage .controls button{min-height:42px;touch-action:manipulation}
@@ -278,6 +292,7 @@ html[data-immersive],html[data-immersive] body{background:transparent}
 <symbol id="headset" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zm18 0a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/></symbol>
 <symbol id="homeIcon" viewBox="0 0 24 24"><path d="M3 10.4 12 3l9 7.4V21h-6v-7H9v7H3Z"/></symbol>
 <symbol id="exit" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 7.5h4L9 4.5h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.7"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path d="M12 0C13 9 14 11 23 12 14 13 13 15 12 24 11 15 10 13 1 12 10 11 11 9 12 0Z" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <main id="stage" data-view="home">
@@ -315,42 +330,44 @@ html[data-immersive],html[data-immersive] body{background:transparent}
     <g fill="none" stroke="#835022" stroke-width="1.25"><path d="M134 58Q151 64 155 79M136 53Q156 56 161 75M154 68Q158 61 166 58M143 78Q135 69 134 61"/><path stroke="#fff4c7" d="M135 55Q154 60 158 77M149 66Q159 50 164 56"/></g>
     <g fill="#fff1bc"><path d="M150 12l1.6 10 6 2-6 1.6-1.6 10-1.6-10-6-1.6 6-2z"/><circle cx="131" cy="35" r="1.4"/><circle cx="169" cy="35" r="1.4"/></g>
    </svg>
-   <h1>霍格沃茨</h1>
-   <div class="sub"><i></i><h2>魔法过山车</h2><i></i></div>
+   <h1 data-t="brand">霍格沃茨</h1>
+   <div class="sub"><i></i><h2 data-t="tagline">魔法过山车</h2><i></i></div>
    <div class="actions">
     <button id="launch" disabled class="ticket primary" aria-label="开始实时 3D 乘坐"><svg><use href="#box"/></svg><span id="launchText">正在加载…</span></button>
     <button id="windowRide" disabled type="button" hidden>窗口模式</button>
    </div>
    <div id="ready" role="status" aria-live="polite">正在准备魔法列车</div>
    <button class="routeBtn openMap"><svg><use href="#map"/></svg>选择场景</button>
+   <button id="continue" class="routeBtn" hidden><svg><use href="#play"/></svg><span></span></button>
   </div>
-  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN<span>✦</span><span id="buildVersion">v14 · 15e8451e</span></span></div>
+  <div class="foot"><span><svg><use href="#headset"/></svg><span data-t="headphones">建议佩戴耳机</span></span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN<span>✦</span><span id="buildVersion">v15 · fc4509b6</span></span></div>
  </section>
  <div id="signpost" aria-hidden="true"></div>
  <div id="touch" aria-label="点击暂停或继续，拖动环视"></div>
  <div class="bar upper">
-   <button id="homeBtn" class="circle" title="返回首页"><svg><use href="#homeIcon"/></svg></button>
+   <button id="homeBtn" class="circle" data-tip="home" title="返回首页"><svg><use href="#homeIcon"/></svg></button>
    <div class="location"><small id="mode"></small><span id="place"></span></div>
  </div>
  <div class="tools">
-   <button id="sound" class="circle" title="静音 (M)"><svg><use href="#vol"/></svg></button>
-   <button id="guide" class="circle" title="操作说明 (?)"><svg><use href="#help"/></svg></button>
+   <button id="sound" class="circle" data-tip="mute" data-key="M" title="静音 (M)"><svg><use href="#vol"/></svg></button>
+   <button id="guide" class="circle" data-tip="help" data-key="?" title="操作说明 (?)"><svg><use href="#help"/></svg></button>
+   <button id="photo" class="circle" data-tip="photo" data-key="P" title="拍照 (P)"><svg><use href="#camera"/></svg></button>
    <button id="enterXR" type="button" hidden>进入全空间</button>
-   <button id="screen" class="circle" title="全屏 (F)"><svg><use href="#full"/></svg></button>
+   <button id="screen" class="circle" data-tip="fullscreen" data-key="F" title="全屏 (F)"><svg><use href="#full"/></svg></button>
  </div>
  <div class="bar lower">
   <div class="controls">
-   <button id="back10" class="skip" title="快退 10 秒"><span class="skipName">快退</span>−10<span>秒</span></button>
+   <button id="back10" class="skip" data-tip="rewind" title="快退 10 秒"><span class="skipName">快退</span>−10<span>秒</span></button>
    <button id="toggle" title="播放或暂停 (空格)"><svg><use href="#pause"/></svg></button>
-   <button id="forward10" class="skip" title="快进 10 秒"><span class="skipName">快进</span>+10<span>秒</span></button>
-   <button id="again" title="重新开始 (R)"><svg><use href="#restart"/></svg></button>
+   <button id="forward10" class="skip" data-tip="forward" title="快进 10 秒"><span class="skipName">快进</span>+10<span>秒</span></button>
+   <button id="again" data-tip="restart" data-key="R" title="重新开始 (R)"><svg><use href="#restart"/></svg></button>
    <div class="timestamp"><span id="time">00:00</span><b>/</b><span id="total"></span></div>
    <span class="spacer"></span><span id="speedometer"></span>
    <div id="speedControl">
-     <button id="pace" class="plain" title="播放倍速" aria-haspopup="true" aria-expanded="false" aria-controls="speeds"><span>倍速</span><b id="rateText">1×</b></button>
+     <button id="pace" class="plain" data-tip="playSpeed" title="播放倍速" aria-haspopup="true" aria-expanded="false" aria-controls="speeds"><span>倍速</span><b id="rateText">1×</b></button>
      <div id="speeds" role="group" aria-label="播放倍速" hidden></div>
    </div>
-   <button class="openMap plain" title="选择场景 (C)"><svg><use href="#map"/></svg><span>场景</span></button>
+   <button class="openMap plain" data-tip="choose" data-key="C" title="选择场景 (C)"><svg><use href="#map"/></svg><span>场景</span></button>
   </div>
   <div id="timeline"><div id="marks"></div><div id="timelineTip" aria-hidden="true" hidden></div><input id="scrub" type="range" value="0" min="0" max="100" step=".01" aria-label="调整旅程进度"></div>
  </div>
@@ -364,15 +381,18 @@ html[data-immersive],html[data-immersive] body{background:transparent}
    </div>
   </div>
  <dialog id="panel">
-   <div class="panelTop"><div class="tabBrand" id="kicker"></div><button id="close" class="circle" title="关闭"><svg><use href="#exit"/></svg></button></div>
+   <div class="panelTop"><div class="tabBrand" id="kicker"></div><button id="close" class="circle" data-tip="close" title="关闭"><svg><use href="#exit"/></svg></button></div>
    <h2 id="panelTitle"></h2>
    <div id="routePanel">
+     <div class="finder"><input id="search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go"><span id="visited"></span></div>
      <div id="destinations"></div>
+     <p id="noMatch" role="status" hidden></p>
    </div>
    <div id="info">
-    <p><strong>3D 乘坐</strong> 沿轨道自动行驶约 20 分钟。拖动环顾四周，松开回正。上、下方向键可切换倍速。</p>
-    <div class="keys"><span>暂停或继续</span><kbd>空格</kbd><span>前后跳转 10 秒</span><kbd>←　→</kbd><span>前后跳转 1 分钟</span><kbd>Shift + ← / →</kbd><span>调节倍速</span><kbd>↑　↓</kbd><span>重新出发</span><kbd>R</kbd><span>选择场景</span><kbd>C</kbd><span>静音</span><kbd>M</kbd><span>全屏</span><kbd>F</kbd><span>返回首页</span><kbd>Esc</kbd></div>
-    <p>轻点画面可暂停或继续。点击或拖动底部进度条可以直接跳转。点“倍速”可选择 0.5 至 4 倍速。</p>
+    <p data-t="helpRide">沿轨道自动行驶约 20 分钟。拖动环顾四周，松开回正。</p>
+    <div class="keys"><span data-t="keyPause">暂停或继续</span><kbd data-t="space">空格</kbd><span data-t="keySeek">前后跳转 10 秒</span><kbd>←　→</kbd><span data-t="keyMinute">前后跳转 1 分钟</span><kbd>Shift + ← / →</kbd><span data-t="keyScene">上一站或下一站</span><kbd>[　]</kbd><span data-t="keySpeed">调节倍速</span><kbd>↑　↓</kbd><span data-t="restart">重来</span><kbd>R</kbd><span data-t="choose">选择场景</span><kbd>C</kbd><span data-t="photo">拍照</span><kbd>P</kbd><span data-t="mute">静音</span><kbd>M</kbd><span data-t="fullscreen">全屏</span><kbd>F</kbd><span data-t="home">返回首页</span><kbd>Esc</kbd></div>
+    <p data-t="helpTap">轻点画面可暂停或继续，拖动底部进度条可以直接跳转。</p>
+    <div class="choice"><strong id="qualityLabel"></strong><div id="quality" role="group"></div></div>
    </div>
  </dialog>
 </main>
@@ -386,6 +406,6 @@ html[data-immersive],html[data-immersive] body{background:transparent}
     button.onclick=()=>location.reload();
   };
   const bootTimer=setTimeout(failBoot,30000);
-  import('./ride.js?v=v14-15e8451e').catch(failBoot).finally(()=>clearTimeout(bootTimer));
+  import('./ride.js?v=v15-fc4509b6').catch(failBoot).finally(()=>clearTimeout(bootTimer));
 </script>
 </html>

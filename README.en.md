@@ -24,7 +24,11 @@ The console, scene names and spell descriptions follow your device language and 
 
 ## Ride on a computer
 
-Desktop browsers start in window mode. Drag to look around. Press Space to pause or resume, the left and right arrows to seek, and the up and down arrows to adjust speed. Press C to choose a scene or F to toggle full screen.
+Desktop browsers start in window mode. Drag to look around. Press Space to pause or resume, the left and right arrows to seek, and the up and down arrows to adjust speed. Press C to choose or search for a scene, [ and ] for the previous or next scene, P to save the current view as a PNG and F to toggle full screen.
+
+Scenes you have visited are marked with ✓, and the home page offers to continue from where you left off. These records stay in your browser.
+
+Quality is chosen for your device. Change it to Smooth, Balanced or High in the ride guide, or add `?quality=smooth`, `balanced` or `high` to the address. If frames stay late, the ride lowers its load step by step.
 
 ## Run locally
 
@@ -38,7 +42,7 @@ WebXR requires HTTPS or localhost. With a PICO headset connected over USB debugg
 
 ### Updating assets
 
-The repository includes the built files. After editing `boarding.js`, `cockpit.js`, `wand.js`, `spells.js`, `language.js` or `engine/`, run `node pack.mjs` to rebuild `ride.js` and `scenery.bin`. The first build downloads esbuild.
+The repository includes the built files. After editing `boarding.js`, `cockpit.js`, `wand.js`, `spells.js`, `language.js`, `quality.js` or `engine/`, run `node pack.mjs` to rebuild `ride.js` and `scenery.bin`. The first build downloads esbuild.
 
 On PICO the compressed scenery is about 11.4 MB and the Opus soundtrack is about 10.1 MB. Browsers without Opus support use the original M4A track. Scene thumbnails load when you open the scene picker.
 
