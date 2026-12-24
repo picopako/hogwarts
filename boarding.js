@@ -1,5 +1,6 @@
 import {cockpit,loadingScreen} from './cockpit.js';
 import {ui,lang,sceneNames} from './language.js';
+import {tiers,modes,detectTier,gpuName,isMobile,readMode,saveMode,governor} from './quality.js';
 // [passenger clock, display name, image time]. The source and the live ride
 // use the same seconds so a viewer can switch without losing their place.
 const chapters=[
@@ -70,6 +71,33 @@ let request=0,hideTimer,msgTimer,dirty=false,zoomX=0,zoomY=0,drag=null,resume=fa
 const rates=[.5,.75,1,1.25,1.5,2,3,4];
 let opening=false,scrubbing=false,preparing=true;
 let xrRide;
+let qualityMode=readMode(),autoTier='smooth';
+const pacer=governor();
+const tierName=()=>qualityMode==='auto'?autoTier:qualityMode;
+const quality=()=>tiers[tierName()];
+// Window mode gives up pixels first, then the soft contact shadows.
+function paceWindow(){
+ const {pixels}=quality();
+ pacer.start(60,[
+   ()=>engine.setQuality({pixels:pixels*.7}),
+   ()=>engine.setQuality({contact:0}),
+   ()=>engine.setQuality({pixels:pixels*.45}),
+ ]);
+}
+function chooseQuality(mode){
+ qualityMode=mode;saveMode(mode);
+ if(engine&&!xrRide){engine.setQuality(quality());paceWindow();dirty=true}
+ showQuality();
+}
+function showQuality(){
+ for(const button of $('quality').children){
+   button.setAttribute('aria-pressed',String(button.dataset.mode===qualityMode));
+   if(button.dataset.mode==='auto')button.textContent=ui.auto+(ready?' · '+ui[autoTier]:'');
+ }
+}
+// Entering a chapter uploads its geometry. That hitch is not sustained load.
+let lastChapter=-1;
+function newScene(){const i=chapter(),changed=i!==lastChapter;lastChapter=i;return changed}
 function duration(){return engine?.route.duration||1199.867}
 function chapter(){return Math.max(0,chapters.findLastIndex(s=>s[0]<=t))}
 function message(s,delay=1700){clearTimeout(msgTimer);set('notice',s);$('notice').classList.add('show');msgTimer=setTimeout(()=>$('notice').classList.remove('show'),delay)}
@@ -198,6 +226,13 @@ function chooseRate(r){
  message('播放速度　'+rate+'×',950);
 }
 function changeSpeed(dir){chooseRate(rates[clamp(rates.indexOf(rate)+dir,0,rates.length-1)])}
+for(const mode of modes){
+ const button=document.createElement('button');button.type='button';
+ button.dataset.mode=mode;button.textContent=ui[mode];
+ button.onclick=()=>chooseQuality(mode);
+ $('quality').append(button);
+}
+set('qualityLabel',ui.quality);$('quality').setAttribute('aria-label',ui.quality);
 for(const r of rates){
  const button=document.createElement('button');button.type='button';
  button.dataset.rate=r;button.textContent=r+'×';
@@ -291,7 +326,7 @@ async function startWindow(pos=0){
    try{
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
      if(serial!==request)return;
-     engine.resize();engine.draw(pos,0,0,rate);captionAt(pos);
+     paceWindow();engine.resize();engine.draw(pos,0,0,rate);captionAt(pos);
      await new Promise(resolve=>requestAnimationFrame(resolve));
      if(serial!==request)return;
      controls();opening=false;waiting();go(pos);
@@ -317,6 +352,7 @@ function tick(now){
  if(mode==='home'){dust(now);return}
  if(opening)return;
  if(mode==='world'&&engine){
+   pacer.sample(elapsed*1000,!playing||preparing||scrubbing||newScene());
    advance(now,elapsed);
    if(!drag&&(zoomX||zoomY)){
      const k=Math.exp(-elapsed*5.4);
@@ -413,6 +449,7 @@ async function startXR(pos){
     opening=false;
     waiting();
     engine?.setXRSeat(false);
+    engine?.setQuality(quality());
     if(!started&&fromHome){home();return}
     engine.resize();
     pause();setSpeed(oldRate);resetHead();
@@ -443,17 +480,25 @@ async function startXR(pos){
       if(xrRide===ride&&session.visibilityState!=='visible'){dashboard?.cancel();pause()}
     });
     if(session.updateTargetFrameRate && session.supportedFrameRates?.includes(90) && session.frameRate!==90){
-      session.updateTargetFrameRate(90).catch(console.warn);
+      session.updateTargetFrameRate(90).then(()=>pacer.rate(session.frameRate||90)).catch(console.warn);
     }
     renderer=engine.renderer;
     oldToneMapping=renderer.toneMapping;
     const xr=renderer.xr;
     xr.setReferenceSpaceType('local');
-    xr.setFramebufferScaleFactor(.76);
+    const tier=quality();
+    engine.setQuality(tier);
+    xr.setFramebufferScaleFactor(tier.scale);
     xr.enabled=true;
     await xr.setSession(session);
     if(xrRide!==ride||ride.cancelled)return;
-    xr.setFoveation(1);
+    xr.setFoveation(tier.foveation);
+    const slowDown=()=>session.updateTargetFrameRate(72).then(()=>pacer.rate(72)).catch(console.warn);
+    pacer.start(session.frameRate||90,[
+      ...(tier.foveation<1?[()=>xr.setFoveation(1)]:[]),
+      ()=>engine.setQuality({cadence:2}),
+      ...(session.supportedFrameRates?.includes(72)?[slowDown]:[]),
+    ]);
     renderer.toneMapping=4;
     if(warmup.length)loader=loadingScreen(three);
     const actions={
@@ -508,6 +553,7 @@ async function startXR(pos){
         lastFrame=now;
       }
       // A slow frame should not catapult the seat forward on recovery.
+      pacer.sample(now-lastFrame,!playing||newScene());
       advance(now,Math.min(.055,Math.max(0,(now-lastFrame)*.001)));
       lastFrame=now;
       dashboard.update(frame,space,pose,{
@@ -662,7 +708,10 @@ async function board(){
   try{
     const track=prepareTrack();
     [three]=await Promise.all([getRide(),checkXR]);
-    const steps=three.worldSteps($('game'),false,undefined,vrSupported);
+    // PICO's desktop-mode browser can hide the word Android, so trust WebXR too.
+    const mobile=isMobile();
+    autoTier=detectTier({userAgent:navigator.userAgent,headset:vrSupported,mobile,gpu:gpuName});
+    const steps=three.worldSteps($('game'),false,undefined,vrSupported,quality());
     while(true){
       const step=steps.next();
       if(step.done){engine=step.value;break}
@@ -701,6 +750,7 @@ async function board(){
     // Keep audio optional so an unavailable soundtrack never blocks the ride.
     await Promise.race([track,new Promise(resolve=>setTimeout(resolve,1200))]);
     ready=true;
+    showQuality();
     readEntry();
     status(ui.ready);
     $('launch').disabled=$('windowRide').disabled=false;
