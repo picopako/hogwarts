@@ -2116,7 +2116,17 @@ vec3 NeutralToneMapping( vec3 color ) {
 	float g = 1. - 1. / ( Desaturation * ( peak - newPeak ) + 1. );
 	return mix( color, vec3( newPeak ), g );
 }
-vec3 CustomToneMapping( vec3 color ) { return color; }`,d4=`#ifdef USE_TRANSMISSION
+// The ride's own film curve, matching the desktop composite. ACES pushed a
+// third of the night scenes to black in the headset. The offset is half an
+// 8-bit step, which keeps the smooth skies from separating into bands.
+vec3 CustomToneMapping( vec3 color ) {
+	vec3 base = max( color, vec3( 0.0 ) ) * toneMappingExposure * vec3( 1.055, 1.025, .986 );
+	base = max( vec3( 0.0 ), mix( vec3( dot( base, vec3( .23, .67, .1 ) ) ), base, 1.05 ) );
+	vec3 filmic = base * ( .69 + .49 * base / ( base + .010 ) );
+	vec3 pic = mix( filmic, .60 + .46 * ( 1.0 - exp( - max( filmic - .60, 0.0 ) * 2.37 ) ), smoothstep( vec3( .465 ), vec3( .91 ), filmic ) );
+	float grain = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5;
+	return saturate( pic + grain * ( .0003 + .0088 * sqrt( pic ) ) );
+}`,d4=`#ifdef USE_TRANSMISSION
 	material.transmission = transmission;
 	material.transmissionAlpha = 1.0;
 	material.thickness = thickness;
@@ -6895,6 +6905,8 @@ export function createRenderer(canvas, preserveDrawingBuffer=false) {
   renderer.debug.checkShaderErrors=/[?&]debug\b/.test(location.search);
   return renderer;
 }
+// Three.js constant for the CustomToneMapping function above.
+export const headsetToneMapping=5;
 export {XQ as worldSteps, Pe as CanvasTexture, te as MeshBasicMaterial, SA as Mesh,
         ne as PlaneGeometry, xB as Scene, cn as PerspectiveCamera, Je as SRGBColorSpace};
 function* XQ(n,A=false,e=createRenderer(n,A),immersive=false,quality={}){e.userDataXR=immersive;quality={...baseQuality,...quality};e.userDataQuality=quality;let t=FD(e),s=new xB,o=new XA,i=new cn(62,16/9,.043,3500);s.add(o),o.add(i),yield[4,"\u6821\u51C6\u884C\u8F66\u89C6\u89D2"];let r=SQ(),a=[];yield[8,"\u94FA\u8BBE\u8F68\u9053"];let C=VQ(s),c=H8(s,r,e.xr);yield[14,"\u51C6\u5907\u7981\u6797"];let g=wd(s,r,bn,e);yield[24,"\u94FA\u5F00\u9AD8\u5730\u4E0E\u591C\u6797"];let B=wQ(s,r,bn);yield[34,"\u7ED8\u5236\u6E56\u5CB8\u4E0E\u8FDC\u5C71"];let l=LQ(s,r,g.shade,B.shade,e.xr);yield[45,"\u70B9\u4EAE\u8F66\u7AD9\u4E0E\u57CE\u5821"];let f=PQ(),w=JQ(),h=NQ();w.group.position.fromArray(jC),s.add(f.group,w.group),m2(f.group,bn);let u=w.group.clone();u.position.set(167,-2,-136),u.scale.setScalar(.58),u.rotation.y=-.77,s.add(u),o.add(h.group),h.group.traverse(H=>H.layers.set(1)),i.layers.enable(1),yield[53,"\u6D77\u683C\u6B63\u5728\u63D0\u706F\u8FCE\u5BA2"];let D=EQ(s,r),d=Q8(s,r);yield[57,"\u51C6\u5907\u7279\u5FEB\u5217\u8F66"];let Q=LD(s,r,bn),p=ND(s,r,bn),E=tQ(s,r,bn),v=KQ(s,r);function I(H,G,R,S,Y){let T=new XA;T.name=H,s.add(T),Y&&T.position.fromArray(Y);let F=G(T,Y?FQ(r,Y):r,bn);
@@ -7083,6 +7095,13 @@ function setQuality(next){
   }
   if(!e.xr.isPresenting)x();
 }
+// The same exposure curve as the desktop composite, without its extra passes.
+function exposeXR(time,night){
+  const span=(a,b,c,d)=>fC(time,a,b)*(1-fC(time,c,d));
+  const station=1-fC(time,16,20)+fC(time,1168,1172);
+  const woods=Math.max(span(37,43,101,116),span(726,733,780,792),span(842,851,1010,1020));
+  e.toneMappingExposure=.937-.16*station-.027*woods+.105*night+.024*span(800,803,836,843);
+}
 function drawXR() {
   // Keep the seat at track height while letting the headset control pitch and roll.
   daylight(m>=114 && m<174);
@@ -7104,5 +7123,5 @@ function drawXR() {
   }
   e.render(s, i);
 }
-function x(){if(e.xr.isPresenting)return;let H=innerWidth,G=innerHeight,R=Math.min(window.devicePixelRatio||1,Math.sqrt(quality.pixels/(H*G)),quality.ratio);e.setSize(Math.round(H*R),Math.round(G*R),!1),t.resize(),i.aspect=H/G,y=e5(62+Math.max(0,1.55-H/G)*22,62,87),i.fov=y,i.updateProjectionMatrix()}function O(H=0,G=0,R=0,S=1){m=H;let Y=r.at(H),T=r.frame(Y),F=r.frame(Y+1.42),k=T.speed*S,J=Math.sin(Y*7.58)*.0026+Math.sin(Y*2.93)*.0022,V=1-fC(H,9,16);o.position.copy(T.p).addScaledVector(T.u,1.42+J+.23*V).addScaledVector(T.r,Math.sin(Y*1.366)*.003),o.quaternion.copy(T.q).slerp(F.q,.47);let X=(U,oA,tA,aA)=>fC(H,U,oA)*(1-fC(H,tA,aA)),$=X(85,90,105.4,111),P=X(57.4,59.7,61.2,62.3),W=X(687,691,724,729),_=.095*X(138,151,172,180)+.044*P+.048*X(121,127,161,173)+.035*X(286,300,307,311)+.053*X(357,365,392,398)-.106*(X(446,448,450,452)+X(457,459,465,466))+.05*X(501,504,511,514)+.055*X(536,540,546,549)+.105*W+.095*X(829,836,840,842)-.051*X(909,911.4,912.5,913.7)+.065*X(1149,1154,1168,1173),eA=.1*X(138,151,172,180)-.17*X(14,22,33,40)-.145*$+.102*P+.096*X(122,130,153,178)+.05*X(538,540,546,549)+.05*X(577,580,581,584)-.19*X(835,839,839.7,841.65)-.168*X(909,911.4,912.5,913.7)-.103*X(955,958,960,963)+.136*X(1027,1031,1049,1053.5);i.rotation.set(R-.039*V+_+7e-4*Math.sin(Y*8),G+eA,-.042*T.roll,"YXZ"),h.group.position.y=-.039*V;let rA=fC(H,733,850),L=X(531,563,715,802)*.65,j=(1-fC(Math.abs(T.p.x),2,16))*(1-fC(Math.abs(T.p.z),38,48));u.visible=H<51||H>1145,f.group.visible=H<52||H>1139,w.group.visible=H>=85&&H<344||H>409&&H<460||H>=519&&H<692,f.update(H,rA),h.update(H,k,rA),w.update(H-201,rA),D(H,rA,Y),d(H,rA,Y),g(H,rA,Y),B(H,rA,Y),l(T.p,H),Q(H,rA,Y),p(H,rA,Y),E(H,rA,Y);for(let U of a)U(H,rA,Y);return c(Y,H,rA),v(H,rA,Y),C(H,rA,L,j,o),M(H,Y,rA,T),(e.xr.isPresenting ? drawXR() : (paceShadows(),t.draw(s,i,H,k,rA))),lastTime=m,k}yield[97,"\u5217\u8F66\u5373\u5C06\u51FA\u53D1"],x();let K=$2(e,s,i,t);return{resize:x,draw:O,route:r,camera:i,world:s,renderer:e,rig:o,xrSeat,setXRSeat,stageBuffers,setQuality,prepare:K,get time(){return m}}}function tb(n,A=!1){let e=XQ(n,A),t=e.next();for(;!t.done;)t=e.next();return t.value}async function nb(n,A,e){let t=XQ(n);for(;;){let s=t.next();if(s.done)return s.value;if(A(...s.value),await new Promise(o=>requestAnimationFrame(()=>setTimeout(o,0))),!e())return t.return(),null}}export{tb as createWorld,nb as loadWorld};
+function x(){if(e.xr.isPresenting)return;let H=innerWidth,G=innerHeight,R=Math.min(window.devicePixelRatio||1,Math.sqrt(quality.pixels/(H*G)),quality.ratio);e.setSize(Math.round(H*R),Math.round(G*R),!1),t.resize(),i.aspect=H/G,y=e5(62+Math.max(0,1.55-H/G)*22,62,87),i.fov=y,i.updateProjectionMatrix()}function O(H=0,G=0,R=0,S=1){m=H;let Y=r.at(H),T=r.frame(Y),F=r.frame(Y+1.42),k=T.speed*S,J=Math.sin(Y*7.58)*.0026+Math.sin(Y*2.93)*.0022,V=1-fC(H,9,16);o.position.copy(T.p).addScaledVector(T.u,1.42+J+.23*V).addScaledVector(T.r,Math.sin(Y*1.366)*.003),o.quaternion.copy(T.q).slerp(F.q,.47);let X=(U,oA,tA,aA)=>fC(H,U,oA)*(1-fC(H,tA,aA)),$=X(85,90,105.4,111),P=X(57.4,59.7,61.2,62.3),W=X(687,691,724,729),_=.095*X(138,151,172,180)+.044*P+.048*X(121,127,161,173)+.035*X(286,300,307,311)+.053*X(357,365,392,398)-.106*(X(446,448,450,452)+X(457,459,465,466))+.05*X(501,504,511,514)+.055*X(536,540,546,549)+.105*W+.095*X(829,836,840,842)-.051*X(909,911.4,912.5,913.7)+.065*X(1149,1154,1168,1173),eA=.1*X(138,151,172,180)-.17*X(14,22,33,40)-.145*$+.102*P+.096*X(122,130,153,178)+.05*X(538,540,546,549)+.05*X(577,580,581,584)-.19*X(835,839,839.7,841.65)-.168*X(909,911.4,912.5,913.7)-.103*X(955,958,960,963)+.136*X(1027,1031,1049,1053.5);i.rotation.set(R-.039*V+_+7e-4*Math.sin(Y*8),G+eA,-.042*T.roll,"YXZ"),h.group.position.y=-.039*V;let rA=fC(H,733,850),L=X(531,563,715,802)*.65,j=(1-fC(Math.abs(T.p.x),2,16))*(1-fC(Math.abs(T.p.z),38,48));u.visible=H<51||H>1145,f.group.visible=H<52||H>1139,w.group.visible=H>=85&&H<344||H>409&&H<460||H>=519&&H<692,f.update(H,rA),h.update(H,k,rA),w.update(H-201,rA),D(H,rA,Y),d(H,rA,Y),g(H,rA,Y),B(H,rA,Y),l(T.p,H),Q(H,rA,Y),p(H,rA,Y),E(H,rA,Y);for(let U of a)U(H,rA,Y);return c(Y,H,rA),v(H,rA,Y),C(H,rA,L,j,o),M(H,Y,rA,T),(e.xr.isPresenting ? (exposeXR(H,rA),drawXR()) : (paceShadows(),t.draw(s,i,H,k,rA))),lastTime=m,k}yield[97,"\u5217\u8F66\u5373\u5C06\u51FA\u53D1"],x();let K=$2(e,s,i,t);return{resize:x,draw:O,route:r,camera:i,world:s,renderer:e,rig:o,xrSeat,setXRSeat,stageBuffers,setQuality,prepare:K,get time(){return m}}}function tb(n,A=!1){let e=XQ(n,A),t=e.next();for(;!t.done;)t=e.next();return t.value}async function nb(n,A,e){let t=XQ(n);for(;;){let s=t.next();if(s.done)return s.value;if(A(...s.value),await new Promise(o=>requestAnimationFrame(()=>setTimeout(o,0))),!e())return t.return(),null}}export{tb as createWorld,nb as loadWorld};
 export {PA as ShaderMaterial, Ot as LinearFilter, ZA as BufferGeometry, ge as BufferAttribute, XA as Group, z as Vector3, DA as Color, VA as AdditiveBlending};

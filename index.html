@@ -328,7 +328,7 @@ html[data-immersive],html[data-immersive] body{background:transparent}
    <div id="ready" role="status" aria-live="polite">正在准备魔法列车</div>
    <button class="routeBtn openMap"><svg><use href="#map"/></svg>选择场景</button>
   </div>
-  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN<span>✦</span><span id="buildVersion">v15 · bfcb8eaf</span></span></div>
+  <div class="foot"><span><svg><use href="#headset"/></svg>建议佩戴耳机</span><div class="flourish"><svg><use href="#star"/></svg></div><span id="spec">3D<span>✦</span>20 MIN<span>✦</span><span id="buildVersion">v15 · 7c6454d7</span></span></div>
  </section>
  <div id="signpost" aria-hidden="true"></div>
  <div id="touch" aria-label="点击暂停或继续，拖动环视"></div>
@@ -391,6 +391,6 @@ html[data-immersive],html[data-immersive] body{background:transparent}
     button.onclick=()=>location.reload();
   };
   const bootTimer=setTimeout(failBoot,30000);
-  import('./ride.js?v=v15-bfcb8eaf').catch(failBoot).finally(()=>clearTimeout(bootTimer));
+  import('./ride.js?v=v15-7c6454d7').catch(failBoot).finally(()=>clearTimeout(bootTimer));
 </script>
 </html>

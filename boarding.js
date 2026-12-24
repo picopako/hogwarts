@@ -499,7 +499,7 @@ async function startXR(pos){
       ()=>engine.setQuality({cadence:2}),
       ...(session.supportedFrameRates?.includes(72)?[slowDown]:[]),
     ]);
-    renderer.toneMapping=4;
+    renderer.toneMapping=three.headsetToneMapping;
     if(warmup.length)loader=loadingScreen(three);
     const actions={
       rates, rate:chooseRate, toggle, sound,
@@ -726,7 +726,7 @@ async function board(){
       const {renderer,world,camera}=engine;
       const oldTone=renderer.toneMapping;
       try{
-        renderer.toneMapping=4;
+        renderer.toneMapping=three.headsetToneMapping;
         await renderer.compileAsync(world,camera);
         // Compiling a program does not upload its image data. Stage the large
         // maps in small batches before the first frame that samples them.
